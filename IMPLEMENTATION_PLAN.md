@@ -85,7 +85,7 @@ Administrators provision initial organizations and memberships through Supabase.
 ## Implementation Roadmap
 
 - [x] M1 Infrastructure. Both builds and all backend acceptance checks passed. Hosted dashboard validation was deferred at the user's request.
-- [ ] M2 Context and tasks. Depends on M1. Two organization members share context and associate it with tasks. Validate lifecycle and dashboard flows.
+- [ ] M2 Context and tasks. Depends on M1. Two organization members share context and associate it with tasks. Validate the backend lifecycle and REST flows.
 - [ ] M3 MCP. Depends on M2. Verify external Streamable HTTP clients can search, publish, create tasks and configure agents. Exercise every tool.
 - [ ] M4 Cloud execution. Depends on M3. Verify idempotent launch, callbacks, cancellation and reconnect-and-retrieve through the mock provider and then Cloud Run.
 - [ ] M5 End-to-end. Depends on M4. Verify scoped runner reads and publication, failure handling, authorization, performance and the live acceptance scenario.
@@ -125,3 +125,41 @@ Milestone 1 backend acceptance is complete. The hosted dashboard is deferred at 
 | Load testing and cloud execution | Unmeasured, outside this acceptance pass. |
 
 The dashboard build uses Next.js with webpack and the TypeScript compiler API because Turbopack's CSS child process could not bind to a local port in the development environment.
+
+## Milestone 2 implementation steps
+
+- [x] Inspect the Milestone 1 branch, migration, auth gateway, tenant services and test harness.
+- [x] Add versioned context, task and task-context tables with tenant-qualified foreign keys, search indexes, RLS and database-enforced task transitions.
+- [x] Implement context validation, commands and paginated search behind authenticated REST.
+- [x] Implement task commands, filters, lifecycle and context associations behind authenticated REST.
+- [x] Exercise the three-user workflow, ten deterministic searches, and direct database authorization and integrity checks.
+- [x] Run backend build, lint, type checks, the full test suite and service coverage.
+- [ ] Review migration and validate against an explicitly authorized hosted development target, then smoke-test the approved deployment.
+
+Organization membership grants project read access. Context authors and organization admins or owners can edit. Task creators and organization admins or owners can edit proposed tasks and manage context links. Task assignees and organization admins or owners can approve or dismiss proposals. The assignee starts work and submits a result. An organization admin or owner, or the task creator, completes review if they are not the assignee. An unassigned proposal can be approved by an admin or owner, and can be assigned before work starts. Task assignment is limited to the proposed and approved states.
+
+REST accepts camelCase input and returns database-shaped records. Use explicit organization IDs for lists and writes and use membership-protected lookup for individual IDs. Database row policies protect direct Supabase access. Column grants and a row trigger protect attribution, task field changes and lifecycle transitions. Scoped foreign keys guard links and assignments even if request-level checks are bypassed.
+
+### Milestone 2 acceptance report
+
+| Check | Result |
+|---|---|
+| Build, lint and type checks | Passed. API type checking includes tests and smoke scripts. |
+| Local tests | 21 passed, including the 3 Milestone 1 tests. All 16 new HTTP routes were exercised. |
+| Context search | 11 deterministic cases passed, including stemming, phrases, OR, exclusion and empty matches. |
+| Context service coverage | 99.02% lines, 84.09% branches and 100% functions. |
+| Task service coverage | 99.48% lines, 90.43% branches and 100% functions. |
+| Coordination | Two members published and retrieved shared context and completed an assigned task through independent review. A third user in another organization was denied. |
+| Authorization and integrity | Zero successful cross-tenant, impersonation, out-of-scope assignment or association, or invalid lifecycle attempts in the tested API and direct SQL cases. One of two concurrent approval requests succeeded and the other returned 409. |
+| Hosted Milestone 1 regression | Passed for two authenticated tenants against the existing Vercel API and hosted Supabase. |
+| Hosted Milestone 2 | Pending migration review, authorization for a development Supabase target, and three hosted test accounts with the required memberships. Read-only migration inspection found only the Milestone 1 migration. |
+
+The local HTTP suite uses NestJS and the Supabase SDK with a test adapter for Auth and PostgREST. Both migrations and all RLS and constraint assertions run in embedded PostgreSQL. The hosted smoke command is documented in the [README](README.md#development-deployment-and-hosted-smoke-test). The Milestone 2 branch was neither pushed nor deployed, and the hosted schema was not changed.
+
+### Hosted validation follow-up
+
+The linked project is Klados (`cdtuieylmwabynkbfoeg`). Before applying the migration, inspection found two smoke organizations, one project and one confirmed test user in each, and zero Storage objects. The CLI labels this the main database for the Supabase project. It is the approved development test target.
+
+The linked dry run listed only `20261205000200_context_and_tasks.sql` with no seeds or role changes. The migration adds three tables and their policies, indexes, constraints, and triggers. It leaves existing rows, grants, and policies in place. The new references can prevent administrative deletion of a project, profile, or assignee membership while dependent rows exist. This behavior was reviewed and approved before applying the migration. The linked push applied the migration successfully.
+
+The two existing test accounts were retained. A third confirmed account was provisioned in the first organization. Smoke credentials are stored only in the ignored local API environment file. Preview and regression results follow below as validation proceeds.

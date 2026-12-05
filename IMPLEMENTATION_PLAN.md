@@ -84,7 +84,7 @@ Administrators provision initial organizations and memberships through Supabase.
 
 ## Implementation Roadmap
 
-- [ ] M1 Infrastructure. Scaffold both apps, configure Supabase and Vercel, and verify both builds, authenticated requests and cross-tenant denial.
+- [x] M1 Infrastructure. Both builds and all backend acceptance checks passed. Hosted dashboard validation was deferred at the user's request.
 - [ ] M2 Context and tasks. Depends on M1. Two organization members share context and associate it with tasks. Validate lifecycle and dashboard flows.
 - [ ] M3 MCP. Depends on M2. Verify external Streamable HTTP clients can search, publish, create tasks and configure agents. Exercise every tool.
 - [ ] M4 Cloud execution. Depends on M3. Verify idempotent launch, callbacks, cancellation and reconnect-and-retrieve through the mock provider and then Cloud Run.
@@ -106,15 +106,22 @@ Administrators provision initial organizations and memberships through Supabase.
 
 ## Milestone 1 acceptance report
 
+Milestone 1 backend acceptance is complete. The hosted dashboard is deferred at the user's request.
+
 | Check | Result |
 |---|---|
-| Repository scaffold, Supabase migration, Vercel configuration and local setup | Implemented |
-| Production builds | Next.js, NestJS and shared package passed |
-| Lint and TypeScript checks | Passed |
-| Automated authenticated HTTP and database isolation tests | 3 passed. Zero cross-tenant successes in the tested cases. |
-| Infrastructure service coverage | Node coverage reported 100% line coverage per loaded infrastructure service using the local adapter. This does not measure future services or live Supabase. |
-| Supabase Auth and PostgREST smoke test | Blocked by missing Supabase configuration and test accounts. This workspace has no Docker-compatible runtime for the local Supabase stack. |
-| Vercel and cloud execution | Unverified. No deployment or run results are available. |
-| API latency and execution submission | Unmeasured. No documented development load run was performed. |
+| Vercel API | [Production API](https://klados.vercel.app) and [immutable deployment](https://klados-nds4p21tz-klados1.vercel.app). Vercel reported READY, NestJS, Node 24.x and Git SHA `6a881fd`. |
+| API health and authentication rejection | `/health` returned 200. `/me` returned 401 for both missing and invalid bearer tokens. |
+| CORS | Production preflight returned 204 and allowed the configured local dashboard origin `http://localhost:3000` with the Authorization header. The response did not allow the unrelated origin tested. |
+| Hosted Supabase | [Project endpoint](https://cdtuieylmwabynkbfoeg.supabase.co). Auth settings returned 200 with the publishable key. Anonymous access to the organizations Data API returned 401. |
+| Migration parity | Hosted migration history contains `20261205000100 tenancy`, the sole repository migration. RLS is enabled on all four application tables and their SELECT policies apply to authenticated callers. |
+| Development fixtures | Reused two existing, confirmed accounts, each with a single membership in a separate smoke organization. Each organization contains one project. |
+| Hosted SQL RLS checks | Passed for both users with the `authenticated` role and their own JWT subject. Each saw its organization and project, and neither saw the other tenant's organization, project, membership or profile. |
+| Live password sign-in and authenticated HTTP isolation | Passed for both existing accounts on `https://klados.vercel.app` using `node --env-file=.env --import tsx test/supabase.smoke.ts` from `apps/api`. Both accounts signed in through Supabase, received their own profile and project data, and received 404 for the other tenant's project endpoint. Direct PostgREST queries returned zero rows for the other tenant's organization and projects. The same run verified missing and invalid token rejection and CORS. |
+| Frontend credential review | The frontend source reads only three `NEXT_PUBLIC_*` variables for the Supabase URL, publishable key and API URL. The hosted Supabase key supplied in local configuration has the publishable format. No hosted frontend bundle was available for inspection. |
+| Hosted frontend | Deferred. The connected Vercel team exposed one project serving NestJS. Its root returned the API's JSON 404. Attempted project creation before the scope clarification returned Vercel 403 and made no changes. |
+| Local build, lint and type checks | Passed for the current workspace. |
+| Local automated tests | 3 passed, including cross-tenant denial at HTTP and PostgreSQL layers with the local Supabase adapter. |
+| Load testing and cloud execution | Unmeasured, outside this acceptance pass. |
 
-The dashboard build uses Next.js's webpack path and the TypeScript compiler API. Turbopack's CSS child process could not bind to a local port in this environment, and Next.js's TypeScript CLI subprocess failed to return parseable configuration under webpack.
+The dashboard build uses Next.js with webpack and the TypeScript compiler API because Turbopack's CSS child process could not bind to a local port in the development environment.

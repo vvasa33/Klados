@@ -7,14 +7,18 @@
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "test": "node --import tsx --test test/*.test.ts",
     "test:coordination": "node --env-file-if-exists=.env --import tsx test/coordination.smoke.ts",
+    "test:cloud": "node --env-file-if-exists=.env --import tsx test/cloud-run.smoke.ts",
+    "test:mcp": "node --env-file-if-exists=.env --import tsx test/mcp.smoke.ts",
     "test:supabase": "node --env-file-if-exists=.env --import tsx test/supabase.smoke.ts"
   },
   "dependencies": {
+    "@klados/shared": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-express": "^11.1.0",
-    "@klados/shared": "workspace:*",
     "@supabase/supabase-js": "^2.89.0",
+    "@vercel/oidc": "5.0.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "zod": "^4.1.0"

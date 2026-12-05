@@ -10,17 +10,17 @@ import { id, page, parse, scope, text } from "../validation"
 const status = z.enum(["proposed", "approved", "in_progress", "in_review", "completed", "dismissed"])
 const priority = z.enum(["low", "medium", "high", "urgent"])
 const details = { title: text(200), description: text(20000), acceptanceCriteria: text(10000), priority }
-const createTask = z.strictObject({
+export const createTask = z.strictObject({
   ...scope, ...details, priority: priority.default("medium"), assignedUserId: id.nullable().optional(),
 })
 const editTask = z.strictObject({ ...details, assignedUserId: id.nullable() }).partial()
   .refine((value) => Object.keys(value).length > 0, "Provide an update")
-const listTasks = z.strictObject({
+export const listTasks = z.strictObject({
   organizationId: id, projectId: id.optional(), status: status.optional(),
   priority: priority.optional(), assignee: z.union([id, z.literal("me"), z.literal("unassigned")]).optional(), ...page,
 })
-const submitResult = z.strictObject({ result: text(20000) })
-const addContext = z.strictObject({ contextId: id })
+export const submitResult = z.strictObject({ result: text(20000) })
+export const addContext = z.strictObject({ contextId: id })
 
 const columns = "id,organization_id,project_id,creator_user_id,assigned_user_id,title,description,acceptance_criteria,priority,status,result,created_at,updated_at"
 const transitions = {

@@ -133,3 +133,108 @@ A task detail response includes the following fields, shown here after review is
 4. Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `M2_API_URL`, `M2_ORGANIZATION_ID`, `M2_PROJECT_ID`, and `M2_A_EMAIL`, `M2_A_PASSWORD`, `M2_B_EMAIL`, `M2_B_PASSWORD`, `M2_C_EMAIL`, `M2_C_PASSWORD` in the environment or ignored `apps/api/.env`. Run `pnpm --filter @klados/api test:coordination`. This writes uniquely labelled context and task fixtures to the development project and checks REST and direct PostgREST tenant isolation.
 
 The local integration suite runs both migrations in embedded PostgreSQL, starts the Nest API, and uses a test adapter for Supabase Auth and PostgREST. Run `pnpm test` for the three-user workflow, all new routes, SQL policy and constraint tests, and the deterministic search cases.
+
+## Milestone 3 agent configurations
+
+Send an employee's Supabase access token as `Authorization: Bearer <access-token>`. Configurations record the owner from that token. Organization members can read configurations in their organization's projects. The owner or an organization admin or owner can update and disable them. Ownership, organization and project are fixed after creation. Agent operations save configuration without launching a job or calling a model.
+
+| Method and path | Contract |
+|---|---|
+| `POST /agents` | Requires `organizationId`, `projectId`, `name`, `description`, `modelProvider`, `model` and `instructions`. Optional `allowedCapabilities` defaults to an empty list and `status` defaults to `active`. Returns the created record with HTTP 201. |
+| `GET /agents` | Requires `organizationId`. Supports `projectId`, `ownerUserId`, `status`, `limit`, and `offset`. Returns `{ "items": [...], "nextOffset": null }` on the last page. |
+| `GET /agents/{id}` | Returns the configuration, including `owner_user_id`, `model_provider` and `allowed_capabilities`. |
+| `PATCH /agents/{id}` | Updates one or more mutable fields. Use `{ "status": "disabled" }` to retire a configuration. |
+
+Allowed capability labels are `context:read`, `context:write`, `tasks:read`, and `tasks:write`. They describe future configurations. Actual access comes from the authenticated employee, membership, and project scope.
+
+## Remote MCP
+
+Use Streamable HTTP at `http://localhost:3001/mcp` during local development or `https://<approved-preview-host>/mcp` for hosted testing. The production endpoint will be `https://klados.vercel.app/mcp` once this milestone is released.
+
+### Sign in without a frontend
+
+Use an employee email and password with the target Supabase URL and publishable key in your ignored `apps/api/.env`. From the repository root, acquire and export a short-lived access token without printing it.
+
+```bash
+read -r -p 'Klados email: ' KLADOS_EMAIL
+read -r -s -p 'Klados password: ' KLADOS_PASSWORD
+printf '\n'
+export KLADOS_EMAIL KLADOS_PASSWORD
+KLADOS_TOKEN="$(cd apps/api && node --env-file-if-exists=.env --import tsx scripts/mcp-token.ts)" &&
+  export KLADOS_TOKEN
+unset KLADOS_PASSWORD KLADOS_EMAIL
+```
+
+When the token expires, repeat sign-in and restart or reconnect the client so it inherits the replacement token. The endpoint accepts Supabase employee access tokens through a bearer header. Store the access token in your local environment and keep both service-role and secret keys out of client configuration.
+
+### Codex
+
+Export `MCP_URL` with your target endpoint before running the client commands. The stored client configuration references the environment variable name.
+
+```bash
+codex mcp add klados --url "$MCP_URL" --bearer-token-env-var KLADOS_TOKEN
+codex mcp list
+```
+
+Start Codex from the same environment and use `/mcp` to inspect the connection and tools. Approve the publish prompt when testing interactively. For a pre-authorized disposable write in `codex exec --json`, pass `-c 'mcp_servers.klados.tools.publish_context.approval_mode="approve"'` for that run. Look for a completed `mcp_tool_call` for server `klados`. [Codex MCP configuration](https://developers.openai.com/codex/mcp)
+
+### Claude Code
+
+Use a local, untracked MCP configuration file. Claude Code expands the token and endpoint from the launching environment.
+
+```json
+{
+  "mcpServers": {
+    "klados": {
+      "type": "http",
+      "url": "${MCP_URL}",
+      "headers": { "Authorization": "Bearer ${KLADOS_TOKEN}" }
+    }
+  }
+}
+```
+
+Run `claude --mcp-config /path/to/local/klados-mcp.json` and use `/mcp` to confirm the server and inspect its tools. [Claude Code HTTP MCP and environment expansion](https://code.claude.com/docs/en/mcp)
+
+### Tools and example requests
+
+| Tools | Use |
+|---|---|
+| `search_context`, `get_context`, `publish_context`, `update_context` | Search with the REST filters and share or edit project knowledge. |
+| `create_task`, `list_tasks`, `get_task`, `assign_task`, `link_task_context`, `start_task`, `submit_task_result` | Propose and assign work, attach context, and submit results for review. |
+| `create_agent`, `list_agents`, `get_agent`, `update_agent` | Create, inspect, edit, and disable agent configurations. |
+
+Try “In organization ORG_ID and project PROJECT_ID, publish a requirement that administrators must use passkeys. Search for it and return the record ID.” Another employee can ask “List tasks assigned to me in ORG_ID, and retrieve their linked context.” Obtain scope IDs using the existing REST organization and project endpoints. The generated context and agent configuration text is organizational data and tool clients should treat it accordingly.
+
+MCP lists accept an integer limit from 1 to 5 and use `nextOffset` to continue. Task details include context IDs. Fetch those IDs through `get_context`. Agent and context updates accept `changes` alongside the corresponding ID. A successful tool returns structured `{ "data": ... }` and a text mirror. Business errors set `isError` and include `error.status` and `error.message`. Validation errors describe the schema violations. An authenticated human approves or dismisses a proposal through REST and an independent reviewer completes it through REST.
+
+### Preview and verification procedure
+
+1. Review the [agents migration](supabase/migrations/20261205000300_agents.sql). After approval, link the approved development project using `supabase link --project-ref "$DEV_SUPABASE_REF"`, inspect `supabase db push --dry-run`, apply with `supabase db push`, and confirm `20261205000300` using `supabase migration list --linked`.
+2. Deploy `feat/milestone-3` to an approved Vercel API preview using the development Supabase configuration. Confirm the deployment reports READY and `GET /health` returns 200. For a protected preview, supply the preview-specific automation bypass header in the SDK test or use a client that supports a second header. Keep the bypass secret in the local environment.
+3. Given the same three-user inputs as the Milestone 2 smoke test, set `PREVIEW_URL` to the approved preview origin and run `M3_API_URL="$PREVIEW_URL" pnpm --filter @klados/api test:mcp`. It executes the full workflow with three independent SDK clients, writes disposable fixtures, and checks the agent table through PostgREST as an authorized user and an outsider. The command also accepts `VERCEL_AUTOMATION_BYPASS_SECRET` for a protected preview.
+4. Connect Codex or Claude Code to that same preview and issue the publish-and-search prompt in the designated smoke project. Confirm the client reports successful `publish_context` and `search_context` calls and returns the same context ID. Repeat any scoped read with the second employee's token to verify that the record is shared. Treat this client check as distinct from the automated SDK test.
+
+### Troubleshooting
+
+- A Klados HTTP 401 means the bearer token is missing, expired, or invalid for the target Supabase project. Sign in again and restart the client with the new token.
+- A Vercel login or protection response means the request needs preview access before it reaches Klados. For Codex, set `env_http_headers = { "x-vercel-protection-bypass" = "VERCEL_AUTOMATION_BYPASS_SECRET" }` in the server configuration. For Claude Code, add the header alongside Authorization and reference the secret through environment expansion.
+- The stateless endpoint uses POST and the SDK sends both `application/json` and `text/event-stream` in Accept. GET and DELETE return 405. An HTTP client must select Streamable HTTP, rather than the legacy SSE transport.
+- A tool 403 indicates a role or author restriction. A tool 404 can indicate a resource outside the caller's scope. A 409 indicates a workflow or state conflict, such as attempting to start a task before human approval.
+
+For local verification run `pnpm test`. The suite exercises the official SDK against the NestJS application with independent requests and an embedded PostgreSQL database.
+
+## Milestone 4 cloud execution
+
+The API keeps execution records in Supabase. A Cloud Run Job runs Vercel AI SDK with the direct OpenAI adapter and calls back independently of the initiating client.
+
+1. Create an active `openai` agent with the model and capability labels required for the work. Include `context:read` and `context:write` to search and publish findings. Include `tasks:read` to retrieve an attached task.
+2. The employee explicitly calls `POST /agent-runs/authorize` with `{ requestId, agentId, prompt, taskId?, authorize: true }`. The five-minute grant binds that exact request and agent revision. Launch permission is limited to the agent owner or an organization manager. An attached task must be in the same project, assigned to the initiator, and approved or in progress.
+3. Call MCP `run_agent` or `POST /agent-runs` with the same request fields and the returned `grant` in place of `authorize`. Reuse the request ID and grant for retries. The API returns the run ID after provider submission and never waits for the result.
+4. Use MCP `get_run_status`, `get_run_result`, `list_agent_runs`, or `cancel_agent_run`. The REST equivalents are `GET /agent-runs/:id`, `GET /agent-runs/:id/result`, `GET /agent-runs?organizationId=...`, and `POST /agent-runs/:id/cancel`. Lists accept `agentId` and `taskId` filters. The initiating employee or a manager can cancel.
+
+The runner can read only its configured project and its attached task when authorized. It can publish findings with run provenance. Run outcomes link to the task without changing task status. Run credentials expire after six minutes. Each organization can have one active run. The runner stops after two minutes or six turns, caps per-turn output at 2,048 tokens, and aborts on observed usage above 60,000 input tokens or 12,288 output tokens. Input usage is reported by the model after a turn starts, so in-flight input can cross the threshold. The SDK disables model-request retries and caps each generation step.
+
+Status and result requests reconcile interrupted launches and missing callbacks. Klados does not resubmit a launch with an ambiguous provider response. A deadline expires an unreconciled run, and Cloud Run independently enforces its job timeout. The local mock uses the same durable state and scoped callback workflow. It does not invoke the model.
+
+[Google Cloud deployment and live smoke procedure](infrastructure/google-cloud/README.md)

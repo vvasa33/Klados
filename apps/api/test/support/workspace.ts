@@ -5,6 +5,8 @@ import { once } from "node:events"
 import { PGlite, type Transaction } from "@electric-sql/pglite"
 import { NestFactory } from "@nestjs/core"
 import { AppModule } from "../../src/app.module"
+import { EXECUTION_RUNTIME, type ExecutionRuntime } from "../../src/execution/execution.service"
+import type { ExecutionProvider } from "../../src/execution/providers/provider.interface"
 
 export const fixtures = {
   alice: "00000000-0000-4000-8000-000000000011",
@@ -20,7 +22,7 @@ export const fixtures = {
 const accounts = new Map([
   ["alice-token", fixtures.alice], ["bob-token", fixtures.bob], ["carol-token", fixtures.carol],
 ])
-const tables = new Set(["memberships", "projects", "context", "tasks", "task_context"])
+const tables = new Set(["memberships", "projects", "context", "tasks", "task_context", "agents", "agent_runs", "structural_graphs"])
 
 function identifier(name: string) {
   assert.match(name, /^[a-z_]+$/)
@@ -36,16 +38,37 @@ async function body(request: IncomingMessage): Promise<Record<string, unknown>> 
 // The SDK sends real HTTP requests. This adapter implements only the PostgREST grammar
 // exercised by the services and executes the resulting SQL under caller RLS in PGlite.
 async function query(tx: Transaction, request: IncomingMessage, path: URL) {
+  if (path.pathname === "/rest/v1/rpc/reserve_agent_run") {
+    const input = await body(request)
+    return (await tx.query("select * from reserve_agent_run($1,$2,$3,$4,$5,$6,$7)",
+      [input.actor, input.request_key, input.agent_key, input.task_key, input.run_prompt, input.run_provider, input.expected_revision])).rows
+  }
+  if (path.pathname === "/rest/v1/rpc/publish_run_finding") {
+    const input = await body(request)
+    return (await tx.query("select * from publish_run_finding($1,$2,$3)",
+      [input.run_key, input.finding_title, input.finding_content])).rows
+  }
+  const storagePrefix = "/storage/v1/object/structural-graphs/"
+  if (request.method === "POST" && path.pathname.startsWith(storagePrefix)) {
+    for await (const _chunk of request) { void _chunk }
+    const name = decodeURIComponent(path.pathname.slice(storagePrefix.length))
+    await tx.query("insert into storage.objects (bucket_id,name) values ('structural-graphs',$1)", [name])
+    return { Key: `structural-graphs/${name}` }
+  }
   const table = path.pathname.split("/").at(-1) ?? ""
   assert(tables.has(table), `Unexpected table ${table}`)
   const params: unknown[] = []
   const bind = (value: unknown) => `$${params.push(value)}`
-  const select = path.searchParams.get("select")?.split(",").map(identifier).join(", ")
+  const select = path.searchParams.get("select")?.split(",").map((name) => {
+    const column = identifier(name)
+    return ["updated_at", "agent_revision"].includes(name) ? `${column}::text as ${column}` : column
+  }).join(", ")
   const filters: string[] = []
   for (const [key, value] of path.searchParams) {
     if (["select", "order", "offset", "limit"].includes(key)) continue
     const column = identifier(key)
     if (value.startsWith("eq.")) filters.push(`${column} = ${bind(value.slice(3))}`)
+    else if (value.startsWith("cs.")) filters.push(`${column} @> ${bind(value.slice(3))}::jsonb`)
     else if (value === "is.null") filters.push(`${column} is null`)
     else if (value.startsWith("wfts(english).")) {
       filters.push(`${column} @@ websearch_to_tsquery('english', ${bind(value.slice("wfts(english).".length))})`)
@@ -97,13 +120,19 @@ async function assume(tx: Transaction, id: string) {
   await tx.query("select set_config('request.jwt.claim.sub', $1, true)", [id])
 }
 
-export async function workspace() {
+export async function workspace(provider?: ExecutionProvider, aliceRole: "member" | "owner" = "member") {
   const db = new PGlite()
   const dataApi = createServer(async (request, response) => {
-    const userId = accounts.get(request.headers.authorization?.slice(7) ?? "")
+    const token = request.headers.authorization?.slice(7) ?? ""
+    const userId = accounts.get(token)
     response.setHeader("Content-Type", "application/json")
-    if (!userId) {
-      response.writeHead(401).end(JSON.stringify({ message: "Invalid token" }))
+    const service = token === "test-service-role-key"
+    if (!userId && !service) {
+      const expired = token === "expired-token"
+      response.writeHead(401).end(JSON.stringify({
+        code: expired ? "session_expired" : "bad_jwt",
+        message: expired ? "JWT expired" : "Invalid token",
+      }))
       return
     }
     const path = new URL(request.url ?? "/", "http://localhost")
@@ -113,9 +142,14 @@ export async function workspace() {
     }
     try {
       const rows = await db.transaction(async (tx) => {
-        await assume(tx, userId)
+        if (userId) await assume(tx, userId)
+        else await tx.exec("set local role service_role")
         return query(tx, request, path)
       })
+      if (!Array.isArray(rows)) {
+        response.end(JSON.stringify(rows))
+        return
+      }
       if (request.headers.accept?.includes("application/vnd.pgrst.object+json")) {
         if (rows.length !== 1) {
           response.writeHead(406).end(JSON.stringify({ code: "PGRST116", details: `The result contains ${rows.length} rows` }))
@@ -127,7 +161,8 @@ export async function workspace() {
       }
     } catch (error) {
       const code = (error as { code?: string }).code ?? "TEST"
-      response.writeHead(code === "42501" ? 403 : 400).end(JSON.stringify({ code, message: String(error) }))
+      const status = code === "42501" ? 403 : code === "23505" ? 409 : 400
+      response.writeHead(status).end(JSON.stringify({ code, statusCode: String(status), message: String(error) }))
     }
   })
 
@@ -143,6 +178,15 @@ export async function workspace() {
     await db.exec(`
       create role anon;
       create role authenticated;
+      create role service_role bypassrls;
+      create schema storage;
+      create table storage.buckets (
+        id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]
+      );
+      create table storage.objects (bucket_id text references storage.buckets, name text, primary key (bucket_id,name));
+      alter table storage.objects enable row level security;
+      grant usage on schema storage to authenticated;
+      grant select, insert on storage.objects to authenticated;
       create schema auth;
       create table auth.users (id uuid primary key);
       create function auth.uid() returns uuid language sql stable as
@@ -156,7 +200,7 @@ export async function workspace() {
     const { alice, bob, carol, lab, other, project, secondProject, otherProject } = fixtures
     await db.query("insert into auth.users values ($1), ($2), ($3)", [alice, bob, carol])
     await db.query("insert into organizations (id, name, slug) values ($1, 'Lab', 'lab'), ($2, 'Other', 'other')", [lab, other])
-    await db.query("insert into memberships values ($1, $2, 'member'), ($1, $3, 'member'), ($4, $5, 'owner')", [lab, alice, bob, other, carol])
+    await db.query("insert into memberships values ($1, $2, $6), ($1, $3, 'member'), ($4, $5, 'owner')", [lab, alice, bob, other, carol, aliceRole])
     await db.query(`
       insert into projects (id, organization_id, name, slug) values
       ($1, $2, 'Primary', 'primary'), ($3, $2, 'Secondary', 'secondary'), ($4, $5, 'Other', 'other')
@@ -168,7 +212,11 @@ export async function workspace() {
     assert(address && typeof address !== "string")
     process.env.SUPABASE_URL = `http://127.0.0.1:${address.port}`
     process.env.SUPABASE_PUBLISHABLE_KEY = "test-publishable-key"
+    process.env.SUPABASE_SECRET_KEY = "test-service-role-key"
+    process.env.EXECUTION_PROVIDER = "mock"
+    process.env.EXECUTION_SIGNING_SECRET = "test-only-signing-material-for-local-execution"
     api = await NestFactory.create(AppModule, { logger: false, abortOnError: false })
+    if (provider) api.get<ExecutionRuntime>(EXECUTION_RUNTIME).provider = () => provider
     await api.listen(0, "127.0.0.1")
     return {
       url: await api.getUrl(),

@@ -13,9 +13,9 @@ export interface CoordinationFixture {
   projectId: string
 }
 
-export function apiClient(base: string) {
+export function apiClient(base: string, baseHeaders?: HeadersInit) {
   return async function request<T>(actor: Actor | null, method: string, path: string, expected: number, input?: unknown): Promise<T> {
-    const headers = new Headers()
+    const headers = new Headers(baseHeaders)
     if (actor) headers.set("Authorization", `Bearer ${actor.token}`)
     if (input !== undefined) headers.set("Content-Type", "application/json")
     const response = await fetch(`${base}${path}`, {

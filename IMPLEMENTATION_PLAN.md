@@ -87,8 +87,7 @@ Administrators provision initial organizations and memberships through Supabase.
 - [x] M1 Infrastructure. Both builds and all backend acceptance checks passed. Hosted dashboard validation was deferred at the user's request.
 - [x] M2 Context and tasks. Depends on M1. Two organization members share context and associate it with tasks. Validate the backend lifecycle and REST flows.
 - [ ] M3 MCP. Depends on M2. Verify external Streamable HTTP clients can search, publish, create tasks and configure agents. Exercise every tool.
-- [ ] M4 Cloud execution. Depends on M3. Verify idempotent launch, callbacks, cancellation and reconnect-and-retrieve through the mock provider and then Cloud Run.
-- [ ] M5 End-to-end. Depends on M4. Verify scoped runner reads and publication, failure handling, authorization, performance and the live acceptance scenario.
+- [x] M4 Cloud execution and coordination. Includes the former M5 acceptance and live run.
 
 ## Final Architecture Checklist
 
@@ -181,3 +180,105 @@ The two existing test accounts were retained. A third confirmed account was prov
 KLADOS_API_URL=https://klados.vercel.app pnpm --filter @klados/api test:supabase
 M2_API_URL=https://klados.vercel.app pnpm --filter @klados/api test:coordination
 ```
+
+## Milestone 3 implementation steps
+
+- [x] Inspect the Milestone 2 merge, existing auth and tenant services, database constraints and regression fixtures. Hosted migration history contains both prior migrations.
+- [x] Verify the published MCP SDK, stateless HTTP transport and bearer-token configuration for supported clients.
+- [x] Add agent configurations with organization-scoped projects, immutable owner attribution, RLS, validated capabilities and a shared REST service.
+- [x] Mount a per-request MCP server in NestJS and reuse validated context, task and agent commands.
+- [x] Test every tool and agent REST route, three-user collaboration, independent requests and security boundaries.
+- [x] Run regression and coverage checks. Document credential refresh, clients and hosted preview validation.
+- [ ] After approval, apply the reviewed migration to the hosted development target and verify the preview with the SDK and a real coding client.
+
+Agents are visible to members of their organization. Owners and organization managers can update or disable configurations. Capability labels describe future tools and grant no authorization. MCP uses the same caller-scoped Supabase client and business services as REST. Human workflow decisions remain available through the existing REST endpoints.
+
+The pinned `@modelcontextprotocol/sdk` 1.32.2 supports Node HTTP `handleRequest(req, res, parsedBody)`, JSON Streamable HTTP responses, Zod 4 tool registration and sessionless operation. The same NestJS entry point is supported by Vercel Functions. Codex CLI 0.174.0 includes `--bearer-token-env-var`, and Claude Code documents custom headers for Streamable HTTP. [MCP HTTP specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) · [NestJS on Vercel](https://vercel.com/kb/guide/ship-a-nestjs-app-on-vercel) · [Codex MCP](https://developers.openai.com/codex/mcp) · [Claude Code MCP](https://code.claude.com/docs/en/mcp)
+
+### Milestone 3 acceptance report
+
+| Check | Result |
+|---|---|
+| Build, lint, and type checks | Passed across the workspace. |
+| Automated tests | 26 passed, including all 21 Milestone 1 and 2 regression tests. All 15 MCP tools and all four agent REST endpoints were exercised. |
+| New service coverage | Agent service 93.62% lines and 81.82% branches. MCP service 100% lines and 79.17% branches. |
+| Three-user workflow | Passed with independent SDK clients and embedded PostgreSQL. Client B retrieved A's context and task, approved through REST, and started and submitted work through MCP. A completed review through REST and retrieved the result after reconnecting. |
+| Negative and isolation tests | Zero successful unauthenticated protected operations, cross-tenant calls, cross-project links, invalid transitions, ownership impersonation or escalation attempts in the tested cases. Invalid and expired bearer rejection was exercised with the local Auth adapter. |
+| Stateless HTTP | Independent calls succeeded without session IDs. Concurrent requests sharing a JSON-RPC ID returned results scoped to their own identities. |
+| Local real-client verification | Codex CLI 0.174.0 authenticated, published and found a disposable record. The noninteractive run pre-authorized only the publish tool. MCP Inspector 2.18.0 authenticated and discovered all 15 tools. Claude Code configuration follows its official docs and was not run. |
+| Hosted Milestone 1 regression | Passed again for two authenticated tenants. |
+| Hosted Milestone 3 | Pending. Read-only inspection confirmed that hosted Supabase still has the first two migrations only. The reviewed agent migration, approved preview and hosted SDK and real client runs are required. |
+| Credential review | Local scan found no credential patterns in tracked or new source files. The API environment file is ignored. |
+
+See the [preview validation procedure](README.md#preview-and-verification-procedure) for the migration dry run, preview deployment, three-account SDK smoke test and real-client publish-and-search check. The schema and deployment were left for explicit approval.
+
+## Milestone 4 implementation
+
+- [x] Persist runs, enforce tenant scope and reserve at most one active run per organization.
+- [x] Issue short-lived, single-request launch grants from REST. Submit through REST or MCP.
+- [x] Launch via mock or Cloud Run. Claim and finish with run-scoped credentials. Reconcile through status requests.
+- [x] Run Vercel AI SDK with scoped MCP tools, a time limit, and usage limits.
+- [x] Verify the mocked full workflow, provider contract, and regression suite.
+- [x] Validate the live workflow on an approved cloud target.
+
+### Milestone 4 acceptance
+
+| Check | Evidence |
+|---|---|
+| Mocked workflow | Independent MCP requests queried context, obtained a grant-bound launch, disconnected, and retrieved the completed result. The simulated runner read its task and context, published a finding, and a second employee retrieved it. |
+| Security and reliability | Unauthorized launches, cross-project runner reads, recursive tool access and callback replay with modified results were rejected. Concurrent requests produced one launch. Provider and workload failures, uncertain acknowledgement and cancellation were exercised. |
+| Verification | All 26 existing regression tests passed in one run. All 3 focused execution tests passed after correcting a malformed OIDC test fixture. Build, lint, type checks, Terraform validation and runner production packaging passed. |
+| Hosted checks | Pending an approved GCP and Vercel development target, an OpenAI secret, and approval to apply pending Supabase migrations. Docker image build and live OpenAI/Cloud Run execution are unverified. |
+
+Use the [deployment and live smoke procedure](infrastructure/google-cloud/README.md) after approval. Milestone 4 includes the former Milestone 5 scope.
+
+### Live acceptance preflight
+
+- Google Cloud authenticated successfully against active project `senseguard-476521` (SenseGuard). Billing is enabled. Artifact Registry is enabled. Cloud Run, IAM, IAM Credentials, Secret Manager, STS, and Cloud Build were absent from the filtered enabled-API results.
+- The approved smoke project `cdtuieylmwabynkbfoeg` reports migrations 00100 and 00200 applied. The linked dry run would apply both 00300 (agents, required by the run foreign key) and 00400 (agent runs), with zero seeds and role changes. Approval in this pass specifically names 00400, so the push awaits confirmation of 00300.
+- Set the Cloud Run job and launch override to five minutes. The tighter inference time and budget and one-active-run limit still apply.
+- No cloud resources were provisioned. Deployment needs the intended region and Vercel preview identity/origin, an OpenAI secret version, and approval for missing APIs and the prerequisite migration. Live acceptance remains open.
+
+After confirmation, review the separate-state Terraform plan for additions only, deploy the runner by image digest, apply the reviewed migrations, configure the Vercel preview, and run the [live smoke](infrastructure/google-cloud/README.md#live-smoke). Record its run and finding IDs and review the preview before proposing release.
+
+### Live acceptance after approval
+
+Both pending migrations, `20261205000300_agents` and `20261205000400_agent_runs`, applied successfully to the linked smoke-only Supabase project after approval. Cloud provisioning still needs the deployment inputs for SenseGuard and access to configure and deploy a Vercel preview. This environment has Google Application Default Credentials, but no Vercel CLI login or token was found. No Cloud Run execution or live finding has been verified.
+
+### OpenAI runner update
+
+Vercel AI SDK now runs the scoped MCP tool loop on Cloud Run with the direct OpenAI adapter. The dedicated OpenAI secret and runner access were created in `senseguard-476521` using a create-only Terraform plan. The previous Anthropic resources were retained. Runner build, API type check, lint, and a mocked model test covering MCP authorization, tool filtering, and usage aggregation passed. Live inference and the Cloud Run Job remain pending an enabled OpenAI secret version and the approved preview origin.
+
+### Live Milestone 4 verification
+
+The protected [branch preview](https://klados-git-feat-milestone-4-klados1.vercel.app) ran the live workflow against Supabase and the Klados Cloud Run job. Supabase reported zero pending migrations. The runner was deployed by digest `sha256:d9698c9e0b6ce604a5ca25ec1029b32a2d7c482bac18051e80aefae55b6f18ff`.
+
+The first run completed inference without publishing a finding. The follow-up preserved optional tool arguments in the OpenAI adapter and gave the smoke agent the exact requirement ID. The second run `99c6395e-14f2-4d90-99cd-08147e381eca` passed. The initiating client submitted the same request twice, disconnected, and retrieved a completed result after reconnecting. A colleague found the single published finding. Supabase recorded 2,722 input tokens and 332 output tokens. Preview credentials were scoped to the branch, and deployment protection remained enabled.
+
+## Milestone 5 structural context
+
+Graphify 0.9.127 (`graphifyy`, Apache-2.0 package metadata, Python 3.11.5–3.14) generates NetworkX node-link JSON with `graphify extract . --code-only`. Klados imports an explicit revision from an authorized checkout. No repository clone, LLM extraction, scheduler, or cloud job is needed for this path. The adapter keeps structural labels, relative paths and edges, discarding upstream free-form metadata. A project manager can import or refresh; project members and context-enabled cloud runs can query only their authorized scope. Staleness compares a supplied source revision with the latest imported revision. [Graphify upstream](https://github.com/Graphify-Labs/graphify)
+
+### Generate and import a revision
+
+From an authorized checkout, archive the selected commit into a fresh directory using `git archive`. Inspect the tracked files for secrets before extraction. In the extracted directory, run `uv tool run --from graphifyy==0.9.127 graphify extract . --code-only`. Use `graphify-out/graph.json` and the extraction time in UTC. The base install covers Klados TypeScript. Graphify flagged SQL and Terraform files as skipped without the relevant optional parsers.
+
+Authenticate an organization owner or admin to MCP. Call `import_structural_graph` with `organizationId`, `projectId`, a lowercase repository key such as `vvasa33/klados`, the full Git SHA in `revision`, UTC ISO time in `generatedAt`, and `graphGzipBase64` (the output of `gzip -c graphify-out/graph.json | base64 -w0` on Linux). Reimport a newer revision to refresh. Send the current commit as `sourceRevision` on `search_structural_context` to detect stale snapshots. A missing comparison returns unknown staleness.
+
+Use `get_structural_entity` with the returned snapshot ID as `graphId` to retrieve bounded incoming and outgoing relationships. When publishing a finding using `publish_context`, include `source.structural = { graphId, entityId }`. Entity lookup returns the matching organizational context IDs, which can then be opened via `get_context`. This reference pins the finding to its original graph across refreshes. Runner structural reads require `context:read` and inherit the run's fixed project.
+
+PostgreSQL stores revision metadata and the normalized structural projection. Private Supabase Storage retains a content-addressed JSON artifact. Import is bounded to 90,000 base64 characters and 2 MiB inflated JSON. The same bytes can be retried without creating a duplicate snapshot or blob. A failed database insert may leave an unreadable artifact that a retry can reuse. Search results never include the full graph.
+
+### Acceptance evidence
+
+- Generated a real Graphify artifact from accepted Klados commit `0781742`. It contains 657 nodes and 1,500 links. SQL and Terraform coverage was omitted by the base Graphify parser install.
+- Local MCP integration imported the artifact, queried `McpService`, retrieved relationships, published a finding with a pinned entity reference, and let a second employee retrieve the finding and related structure. Refresh changed the latest revision, stale comparison flagged the prior snapshot, and the original reference still resolved.
+- Unauthorized import and cross-project and cross-tenant access were denied. PostgreSQL RLS tests also denied direct graph and artifact metadata reads by an outsider.
+- All 31 tests passed in the full run with the real artifact. API and runner builds, type checks, lint, and diff checks passed.
+- Hosted verification remains open. Migration `20261205000500`, preview deployment and runner image refresh were left unapplied. The local suite used embedded PostgreSQL and the test Storage adapter.
+
+### Hosted acceptance and release
+
+Migration `20261205000500` was applied to the approved Klados development database. The existing Cloud Run Job was updated in place to image digest `sha256:ee6ffa3cf38a9c23f928408bb37289fbb2ffc62f27a1fb4ff2f6fdc59d4e1afd`. Its existing callback origin was retained.
+
+The [protected Milestone 5 preview](https://klados-ck0wxtrmo-klados1.vercel.app) at `33a1766` passed the hosted employee MCP workflow. Graph `64539b5a-b523-44a3-8d1a-021ffc0a9ba2` imported at revision `0781742`, and a colleague retrieved finding `0a9600d3-ed9b-4d17-8520-e4b8e6f7be1e` and its pinned relationships. The outsider could not access the graph, finding, or artifact via MCP, PostgREST, or Storage. The approved temporary importer promotion was reverted immediately after import.

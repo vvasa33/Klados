@@ -14,9 +14,9 @@ const fields = {
   source: z.record(z.string(), z.json())
     .refine((source) => Buffer.byteLength(JSON.stringify(source)) <= 16000, "Source metadata is too large"),
 }
-const createContext = z.strictObject({ ...scope, ...fields, source: fields.source.optional() })
-const updateContext = z.strictObject(fields).partial().refine((value) => Object.keys(value).length > 0, "Provide an update")
-const listContext = z.strictObject({
+export const createContext = z.strictObject({ ...scope, ...fields, source: fields.source.optional() })
+export const updateContext = z.strictObject(fields).partial().refine((value) => Object.keys(value).length > 0, "Provide an update")
+export const listContext = z.strictObject({
   organizationId: id,
   projectId: id.optional(),
   type: contextType.optional(),
@@ -76,9 +76,10 @@ export class ContextService {
     }
   }
 
-  async get(principal: Principal, contextId: string): Promise<ContextRecord> {
-    const { data, error } = await principal.db.from("context").select(columns)
-      .eq("id", parse(id, contextId)).maybeSingle<ContextRecord>()
+  async get(principal: Principal, contextId: string, project?: { organizationId: string; projectId: string }): Promise<ContextRecord> {
+    let query = principal.db.from("context").select(columns).eq("id", parse(id, contextId))
+    if (project) query = query.eq("organization_id", project.organizationId).eq("project_id", project.projectId)
+    const { data, error } = await query.maybeSingle<ContextRecord>()
     checkData(error)
     if (!data) throw new NotFoundException("Context not found")
     await this.projects.requireProject(principal, data.organization_id, data.project_id)

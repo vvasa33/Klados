@@ -8,3 +8,8 @@ coverage/
 *.tsbuildinfo
 supabase/.temp/
 next-env.d.ts
+.terraform/
+*.tfstate*
+*.tfvars
+!example.tfvars
+.vercel

@@ -4,8 +4,9 @@
   "scripts": {
     "build": "tsc",
     "dev": "node --watch --env-file-if-exists=.env --import tsx src/main.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "test": "node --import tsx --test test/*.test.ts",
+    "test:coordination": "node --env-file-if-exists=.env --import tsx test/coordination.smoke.ts",
     "test:supabase": "node --env-file-if-exists=.env --import tsx test/supabase.smoke.ts"
   },
   "dependencies": {

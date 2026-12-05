@@ -1,0 +1,14 @@
+{
+  "name": "klados",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "engines": {"node": "24.x"},
+  "scripts": {
+    "dev": "pnpm --parallel --filter @klados/api --filter @klados/web dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "test": "pnpm -r test"
+  },
+  "devDependencies": {"eslint": "^9.39.0", "typescript-eslint": "^8.50.0", "typescript": "~5.9.3"}
+}

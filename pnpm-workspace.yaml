@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+  - runner
+allowBuilds:
+  esbuild: true
+  '@nestjs/core': false
+  '@swc/core': false
+  sharp: false
+  unrs-resolver: false

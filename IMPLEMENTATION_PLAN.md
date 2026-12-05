@@ -276,3 +276,9 @@ PostgreSQL stores revision metadata and the normalized structural projection. Pr
 - Unauthorized import and cross-project and cross-tenant access were denied. PostgreSQL RLS tests also denied direct graph and artifact metadata reads by an outsider.
 - All 31 tests passed in the full run with the real artifact. API and runner builds, type checks, lint, and diff checks passed.
 - Hosted verification remains open. Migration `20261205000500`, preview deployment and runner image refresh were left unapplied. The local suite used embedded PostgreSQL and the test Storage adapter.
+
+### Hosted acceptance and release
+
+Migration `20261205000500` was applied to the approved Klados development database. The existing Cloud Run Job was updated in place to image digest `sha256:ee6ffa3cf38a9c23f928408bb37289fbb2ffc62f27a1fb4ff2f6fdc59d4e1afd`. Its existing callback origin was retained.
+
+The [protected Milestone 5 preview](https://klados-ck0wxtrmo-klados1.vercel.app) at `33a1766` passed the hosted employee MCP workflow. Graph `64539b5a-b523-44a3-8d1a-021ffc0a9ba2` imported at revision `0781742`, and a colleague retrieved finding `0a9600d3-ed9b-4d17-8520-e4b8e6f7be1e` and its pinned relationships. The outsider could not access the graph, finding, or artifact via MCP, PostgREST, or Storage. The approved temporary importer promotion was reverted immediately after import.

@@ -87,7 +87,7 @@ Administrators provision initial organizations and memberships through Supabase.
 - [x] M1 Infrastructure. Both builds and all backend acceptance checks passed. Hosted dashboard validation was deferred at the user's request.
 - [x] M2 Context and tasks. Depends on M1. Two organization members share context and associate it with tasks. Validate the backend lifecycle and REST flows.
 - [ ] M3 MCP. Depends on M2. Verify external Streamable HTTP clients can search, publish, create tasks and configure agents. Exercise every tool.
-- [ ] M4 Cloud execution and coordination. Includes the former M5 acceptance and live run.
+- [x] M4 Cloud execution and coordination. Includes the former M5 acceptance and live run.
 
 ## Final Architecture Checklist
 
@@ -219,7 +219,7 @@ See the [preview validation procedure](README.md#preview-and-verification-proced
 - [x] Launch via mock or Cloud Run. Claim and finish with run-scoped credentials. Reconcile through status requests.
 - [x] Run Vercel AI SDK with scoped MCP tools, a time limit, and usage limits.
 - [x] Verify the mocked full workflow, provider contract, and regression suite.
-- [ ] Validate the live workflow on an approved cloud target.
+- [x] Validate the live workflow on an approved cloud target.
 
 ### Milestone 4 acceptance
 
@@ -230,7 +230,7 @@ See the [preview validation procedure](README.md#preview-and-verification-proced
 | Verification | All 26 existing regression tests passed in one run. All 3 focused execution tests passed after correcting a malformed OIDC test fixture. Build, lint, type checks, Terraform validation and runner production packaging passed. |
 | Hosted checks | Pending an approved GCP and Vercel development target, an OpenAI secret, and approval to apply pending Supabase migrations. Docker image build and live OpenAI/Cloud Run execution are unverified. |
 
-Use the [deployment and live smoke procedure](infrastructure/google-cloud/README.md) after approval. Milestone 4 includes the former Milestone 5 scope and remains open for the live run.
+Use the [deployment and live smoke procedure](infrastructure/google-cloud/README.md) after approval. Milestone 4 includes the former Milestone 5 scope.
 
 ### Live acceptance preflight
 
@@ -248,3 +248,9 @@ Both pending migrations, `20261205000300_agents` and `20261205000400_agent_runs`
 ### OpenAI runner update
 
 Vercel AI SDK now runs the scoped MCP tool loop on Cloud Run with the direct OpenAI adapter. The dedicated OpenAI secret and runner access were created in `senseguard-476521` using a create-only Terraform plan. The previous Anthropic resources were retained. Runner build, API type check, lint, and a mocked model test covering MCP authorization, tool filtering, and usage aggregation passed. Live inference and the Cloud Run Job remain pending an enabled OpenAI secret version and the approved preview origin.
+
+### Live Milestone 4 verification
+
+The protected [branch preview](https://klados-git-feat-milestone-4-klados1.vercel.app) ran the live workflow against Supabase and the Klados Cloud Run job. Supabase reported zero pending migrations. The runner was deployed by digest `sha256:d9698c9e0b6ce604a5ca25ec1029b32a2d7c482bac18051e80aefae55b6f18ff`.
+
+The first run completed inference without publishing a finding. The follow-up preserved optional tool arguments in the OpenAI adapter and gave the smoke agent the exact requirement ID. The second run `99c6395e-14f2-4d90-99cd-08147e381eca` passed. The initiating client submitted the same request twice, disconnected, and retrieved a completed result after reconnecting. A colleague found the single published finding. Supabase recorded 2,722 input tokens and 332 output tokens. Preview credentials were scoped to the branch, and deployment protection remained enabled.

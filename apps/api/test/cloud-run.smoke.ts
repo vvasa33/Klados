@@ -35,7 +35,7 @@ async function smoke() {
   const first = await connectMcp(api, a, headers)
   let runId: string
   try {
-    await invoke(first, "publish_context", {
+    const requirement = await invoke<{ id: string }>(first, "publish_context", {
       ...scope, type: "requirement", title: `${marker} sign-in requirement`,
       content: "Admin sign-in requires a phishing-resistant authenticator.",
     })
@@ -47,7 +47,7 @@ async function smoke() {
     })
     const input = {
       requestId: crypto.randomUUID(), agentId: agent.id,
-      prompt: `Search project context using the keyword ${marker}. Explain why passkeys match the requirement. Publish a finding with ${marker} in the title, then return a concise conclusion.`,
+      prompt: `Retrieve the existing requirement with get_context and contextId ${requirement.id}. Explain why passkeys match the requirement. Publish a finding with ${marker} in the title, then return a concise conclusion.`,
     }
     const { grant } = await rest<{ grant: string }>(a, "POST", "/agent-runs/authorize", 200, { ...input, authorize: true })
     const launched = await invoke<{ runId: string }>(first, "run_agent", { ...input, grant })

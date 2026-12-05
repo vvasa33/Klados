@@ -22,7 +22,7 @@ export const fixtures = {
 const accounts = new Map([
   ["alice-token", fixtures.alice], ["bob-token", fixtures.bob], ["carol-token", fixtures.carol],
 ])
-const tables = new Set(["memberships", "projects", "context", "tasks", "task_context", "agents", "agent_runs"])
+const tables = new Set(["memberships", "projects", "context", "tasks", "task_context", "agents", "agent_runs", "structural_graphs"])
 
 function identifier(name: string) {
   assert.match(name, /^[a-z_]+$/)
@@ -48,6 +48,13 @@ async function query(tx: Transaction, request: IncomingMessage, path: URL) {
     return (await tx.query("select * from publish_run_finding($1,$2,$3)",
       [input.run_key, input.finding_title, input.finding_content])).rows
   }
+  const storagePrefix = "/storage/v1/object/structural-graphs/"
+  if (request.method === "POST" && path.pathname.startsWith(storagePrefix)) {
+    for await (const _chunk of request) { void _chunk }
+    const name = decodeURIComponent(path.pathname.slice(storagePrefix.length))
+    await tx.query("insert into storage.objects (bucket_id,name) values ('structural-graphs',$1)", [name])
+    return { Key: `structural-graphs/${name}` }
+  }
   const table = path.pathname.split("/").at(-1) ?? ""
   assert(tables.has(table), `Unexpected table ${table}`)
   const params: unknown[] = []
@@ -61,6 +68,7 @@ async function query(tx: Transaction, request: IncomingMessage, path: URL) {
     if (["select", "order", "offset", "limit"].includes(key)) continue
     const column = identifier(key)
     if (value.startsWith("eq.")) filters.push(`${column} = ${bind(value.slice(3))}`)
+    else if (value.startsWith("cs.")) filters.push(`${column} @> ${bind(value.slice(3))}::jsonb`)
     else if (value === "is.null") filters.push(`${column} is null`)
     else if (value.startsWith("wfts(english).")) {
       filters.push(`${column} @@ websearch_to_tsquery('english', ${bind(value.slice("wfts(english).".length))})`)
@@ -112,7 +120,7 @@ async function assume(tx: Transaction, id: string) {
   await tx.query("select set_config('request.jwt.claim.sub', $1, true)", [id])
 }
 
-export async function workspace(provider?: ExecutionProvider) {
+export async function workspace(provider?: ExecutionProvider, aliceRole: "member" | "owner" = "member") {
   const db = new PGlite()
   const dataApi = createServer(async (request, response) => {
     const token = request.headers.authorization?.slice(7) ?? ""
@@ -153,7 +161,8 @@ export async function workspace(provider?: ExecutionProvider) {
       }
     } catch (error) {
       const code = (error as { code?: string }).code ?? "TEST"
-      response.writeHead(code === "42501" ? 403 : 400).end(JSON.stringify({ code, message: String(error) }))
+      const status = code === "42501" ? 403 : code === "23505" ? 409 : 400
+      response.writeHead(status).end(JSON.stringify({ code, statusCode: String(status), message: String(error) }))
     }
   })
 
@@ -170,6 +179,14 @@ export async function workspace(provider?: ExecutionProvider) {
       create role anon;
       create role authenticated;
       create role service_role bypassrls;
+      create schema storage;
+      create table storage.buckets (
+        id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]
+      );
+      create table storage.objects (bucket_id text references storage.buckets, name text, primary key (bucket_id,name));
+      alter table storage.objects enable row level security;
+      grant usage on schema storage to authenticated;
+      grant select, insert on storage.objects to authenticated;
       create schema auth;
       create table auth.users (id uuid primary key);
       create function auth.uid() returns uuid language sql stable as
@@ -183,7 +200,7 @@ export async function workspace(provider?: ExecutionProvider) {
     const { alice, bob, carol, lab, other, project, secondProject, otherProject } = fixtures
     await db.query("insert into auth.users values ($1), ($2), ($3)", [alice, bob, carol])
     await db.query("insert into organizations (id, name, slug) values ($1, 'Lab', 'lab'), ($2, 'Other', 'other')", [lab, other])
-    await db.query("insert into memberships values ($1, $2, 'member'), ($1, $3, 'member'), ($4, $5, 'owner')", [lab, alice, bob, other, carol])
+    await db.query("insert into memberships values ($1, $2, $6), ($1, $3, 'member'), ($4, $5, 'owner')", [lab, alice, bob, other, carol, aliceRole])
     await db.query(`
       insert into projects (id, organization_id, name, slug) values
       ($1, $2, 'Primary', 'primary'), ($3, $2, 'Secondary', 'secondary'), ($4, $5, 'Other', 'other')

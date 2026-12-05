@@ -7,6 +7,7 @@ export const toolNames = [
   "search_context", "get_context", "publish_context", "update_context", "create_task", "list_tasks",
   "get_task", "assign_task", "link_task_context", "start_task", "submit_task_result",
   "create_agent", "list_agents", "get_agent", "update_agent",
+  "import_structural_graph", "search_structural_context", "get_structural_entity",
   "run_agent", "list_agent_runs", "get_run_status", "get_run_result", "cancel_agent_run",
 ].sort()
 

@@ -40,6 +40,8 @@ export async function execute(base: URL, claim: Claim, previewHeaders: Record<st
     if (claim.capabilities.includes("context:read")) {
       allowed.add("search_context")
       allowed.add("get_context")
+      allowed.add("search_structural_context")
+      allowed.add("get_structural_entity")
     }
     if (claim.capabilities.includes("context:write")) allowed.add("publish_context")
     if (claim.taskId && claim.capabilities.includes("tasks:read")) allowed.add("get_task")

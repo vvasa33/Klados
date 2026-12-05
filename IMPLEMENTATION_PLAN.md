@@ -254,3 +254,25 @@ Vercel AI SDK now runs the scoped MCP tool loop on Cloud Run with the direct Ope
 The protected [branch preview](https://klados-git-feat-milestone-4-klados1.vercel.app) ran the live workflow against Supabase and the Klados Cloud Run job. Supabase reported zero pending migrations. The runner was deployed by digest `sha256:d9698c9e0b6ce604a5ca25ec1029b32a2d7c482bac18051e80aefae55b6f18ff`.
 
 The first run completed inference without publishing a finding. The follow-up preserved optional tool arguments in the OpenAI adapter and gave the smoke agent the exact requirement ID. The second run `99c6395e-14f2-4d90-99cd-08147e381eca` passed. The initiating client submitted the same request twice, disconnected, and retrieved a completed result after reconnecting. A colleague found the single published finding. Supabase recorded 2,722 input tokens and 332 output tokens. Preview credentials were scoped to the branch, and deployment protection remained enabled.
+
+## Milestone 5 structural context
+
+Graphify 0.9.127 (`graphifyy`, Apache-2.0 package metadata, Python 3.11.5–3.14) generates NetworkX node-link JSON with `graphify extract . --code-only`. Klados imports an explicit revision from an authorized checkout. No repository clone, LLM extraction, scheduler, or cloud job is needed for this path. The adapter keeps structural labels, relative paths and edges, discarding upstream free-form metadata. A project manager can import or refresh; project members and context-enabled cloud runs can query only their authorized scope. Staleness compares a supplied source revision with the latest imported revision. [Graphify upstream](https://github.com/Graphify-Labs/graphify)
+
+### Generate and import a revision
+
+From an authorized checkout, archive the selected commit into a fresh directory using `git archive`. Inspect the tracked files for secrets before extraction. In the extracted directory, run `uv tool run --from graphifyy==0.9.127 graphify extract . --code-only`. Use `graphify-out/graph.json` and the extraction time in UTC. The base install covers Klados TypeScript. Graphify flagged SQL and Terraform files as skipped without the relevant optional parsers.
+
+Authenticate an organization owner or admin to MCP. Call `import_structural_graph` with `organizationId`, `projectId`, a lowercase repository key such as `vvasa33/klados`, the full Git SHA in `revision`, UTC ISO time in `generatedAt`, and `graphGzipBase64` (the output of `gzip -c graphify-out/graph.json | base64 -w0` on Linux). Reimport a newer revision to refresh. Send the current commit as `sourceRevision` on `search_structural_context` to detect stale snapshots. A missing comparison returns unknown staleness.
+
+Use `get_structural_entity` with the returned snapshot ID as `graphId` to retrieve bounded incoming and outgoing relationships. When publishing a finding using `publish_context`, include `source.structural = { graphId, entityId }`. Entity lookup returns the matching organizational context IDs, which can then be opened via `get_context`. This reference pins the finding to its original graph across refreshes. Runner structural reads require `context:read` and inherit the run's fixed project.
+
+PostgreSQL stores revision metadata and the normalized structural projection. Private Supabase Storage retains a content-addressed JSON artifact. Import is bounded to 90,000 base64 characters and 2 MiB inflated JSON. The same bytes can be retried without creating a duplicate snapshot or blob. A failed database insert may leave an unreadable artifact that a retry can reuse. Search results never include the full graph.
+
+### Acceptance evidence
+
+- Generated a real Graphify artifact from accepted Klados commit `0781742`. It contains 657 nodes and 1,500 links. SQL and Terraform coverage was omitted by the base Graphify parser install.
+- Local MCP integration imported the artifact, queried `McpService`, retrieved relationships, published a finding with a pinned entity reference, and let a second employee retrieve the finding and related structure. Refresh changed the latest revision, stale comparison flagged the prior snapshot, and the original reference still resolved.
+- Unauthorized import and cross-project and cross-tenant access were denied. PostgreSQL RLS tests also denied direct graph and artifact metadata reads by an outsider.
+- All 31 tests passed in the full run with the real artifact. API and runner builds, type checks, lint, and diff checks passed.
+- Hosted verification remains open. Migration `20261205000500`, preview deployment and runner image refresh were left unapplied. The local suite used embedded PostgreSQL and the test Storage adapter.

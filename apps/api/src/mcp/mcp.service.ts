@@ -8,6 +8,7 @@ import type { Principal } from "../auth/auth.guard"
 import { ContextService, createContext, listContext, updateContext } from "../context/context.service"
 import { ExecutionService } from "../execution/execution.service"
 import { launchRun, runList } from "../execution/execution.schemas"
+import { StructuralService, graphEntity, graphImport, graphSearch } from "../structural/structural.service"
 import { TasksService, addContext, createTask, listTasks, submitResult } from "../tasks/tasks.service"
 import { id, text } from "../validation"
 
@@ -69,6 +70,7 @@ export class McpService {
     @Inject(TasksService) private readonly tasks: TasksService,
     @Inject(AgentsService) private readonly agents: AgentsService,
     @Inject(ExecutionService) private readonly execution: ExecutionService,
+    @Inject(StructuralService) private readonly structural: StructuralService,
   ) {}
 
   createServer(principal: Principal) {
@@ -118,7 +120,26 @@ export class McpService {
       runId, ({ runId }) => this.execution.result(principal, runId), true)
     register(server, "cancel_agent_run", "Request cancellation as the initiating employee or an organization manager.",
       runId, ({ runId }) => this.execution.cancel(principal, runId))
+    register(server, "import_structural_graph", "Import or refresh a Graphify code graph as gzip-compressed base64 from an authorized checkout. Organization managers only.",
+      graphImport, (input) => this.structural.import(principal, input))
+    this.registerStructuralReads(server, principal)
     return server
+  }
+
+  private registerStructuralReads(server: McpServer, principal: Principal, scope?: { organizationId: string; projectId: string }) {
+    if (scope) {
+      register(server, "search_structural_context", "Search structural entities inside the run project. Compare sourceRevision to detect stale snapshots.",
+        graphSearch.omit({ organizationId: true, projectId: true }),
+        (input) => this.structural.search(principal, { ...input, ...scope }), true)
+      register(server, "get_structural_entity", "Read entity relationships and related organizational context IDs inside the run project.",
+        graphEntity.omit({ organizationId: true, projectId: true }),
+        (input) => this.structural.entity(principal, { ...input, ...scope }), true)
+    } else {
+      register(server, "search_structural_context", "Search structural entities by label, ID or source path. Compare sourceRevision to detect stale snapshots.",
+        graphSearch, (input) => this.structural.search(principal, input), true)
+      register(server, "get_structural_entity", "Read incoming and outgoing entity relationships and related organizational context IDs.",
+        graphEntity, (input) => this.structural.entity(principal, input), true)
+    }
   }
 
   createRunnerServer(token: string, { principal, run, agent }: Awaited<ReturnType<ExecutionService["runnerAccess"]>>) {
@@ -127,6 +148,7 @@ export class McpService {
     })
     const scope = { organizationId: run.organization_id, projectId: run.project_id }
     if (agent.allowed_capabilities.includes("context:read")) {
+      this.registerStructuralReads(server, principal, scope)
       register(server, "search_context", "Search organizational context in the authorized project.",
         listContext.omit({ organizationId: true, projectId: true }).extend(mcpPage),
         (input) => this.context.list(principal, { ...queryPage(input), ...scope }), true)

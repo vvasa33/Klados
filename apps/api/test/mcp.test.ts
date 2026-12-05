@@ -15,7 +15,7 @@ let fixture: Awaited<ReturnType<typeof workspace>>
 before(async () => { fixture = await workspace() })
 after(async () => fixture?.close())
 
-test("three independent SDK clients coordinate through all 15 tools and explicit REST decisions", async () => {
+test("three independent SDK clients coordinate through context, task and agent tools and explicit REST decisions", async () => {
   await mcpCoordination(fixture.url, { a, b, c, ...scope })
 })
 

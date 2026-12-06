@@ -16,7 +16,15 @@ const finding = z.strictObject({
   task: z.strictObject({ title: text(160), description: text(1000), acceptanceCriteria: text(1000) }).optional(),
 }).refine(({ kind, task }) => (kind === "action") === Boolean(task), "Action items require a task proposal")
 const claimedEvents = z.array(z.object({ external_id: z.string(), body: z.string(), occurred_at: z.string() })).max(12)
-const result = z.union([z.strictObject({ findings: z.array(finding).max(5) }), z.strictObject({ failed: z.literal(true) })])
+const result = z.union([z.strictObject({ findings: z.array(z.unknown()).max(5) }), z.strictObject({ failed: z.literal(true) })])
+
+function sourceQuote(body: string, quote: string) {
+  if (body.includes(quote)) return quote
+  // Recover the original slice when the model reformats whitespace or casing.
+  const words = quote.split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  const match = new RegExp(words.join("\\s+"), "iu").exec(body)?.[0]
+  return match && match.length <= 240 ? match : undefined
+}
 const contextType = { decision: "decision", finding: "finding", blocker: "finding", action: "finding", requirement: "requirement", knowledge: "documentation" } as const
 type Event = {
   organization_id: string; project_id: string; source: string; external_id: string; stream: string; body: string
@@ -83,12 +91,20 @@ export class IntelligenceService {
         .eq("project_id", binding).eq("status", "processing").returns<Event[]>()
       checkData(error)
       if (events?.length) {
-        for (const item of outcome.findings) {
-          const evidence = item.evidence.map(({ eventId, quote }) => {
-            const event = events.find(({ external_id, body }) => external_id === eventId && body.includes(quote))
-            if (!event) throw new ForbiddenException("Evidence must quote a message in this batch")
-            return { event, quote }
+        const candidates = outcome.findings.flatMap((raw) => {
+          const parsed = finding.safeParse(raw)
+          return parsed.success ? [parsed.data] : []
+        })
+        if (!candidates.length) parse(z.array(finding).max(5), outcome.findings)
+        let grounded = false
+        for (const item of candidates) {
+          const evidence = item.evidence.flatMap(({ eventId, quote }) => {
+            const event = events.find(({ external_id }) => external_id === eventId)
+            const exact = event && sourceQuote(event.body, quote)
+            return event && exact ? [{ event, quote: exact }] : []
           })
+          if (!evidence.length) continue
+          grounded = true
           if (item.confidence < 0.65) continue
           const first = evidence[0]!.event
           const scope = { organizationId: first.organization_id, projectId: first.project_id }
@@ -104,6 +120,7 @@ export class IntelligenceService {
           const task = item.task && parse(createTask, { ...scope, ...item.task })
           entries.push({ type, title, content, source, fingerprint, task, actor: first.actor })
         }
+        if (!grounded) throw new ForbiddenException("Evidence must quote a message in this batch")
       }
     }
     const persisted = await db.rpc("finish_ingestion", { job_key: runId, findings: entries, failed: "failed" in outcome })

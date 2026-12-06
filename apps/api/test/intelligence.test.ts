@@ -88,7 +88,12 @@ test("Slack OAuth, signed channel events, bounded batch and evidence-linked prop
   ]
   assert.equal((await job("finish", { findings: [{ ...findings[0], confidence: 2 }] })).status, 400)
   assert.equal((await job("finish", { findings: [{ ...findings[0], evidence: [{ eventId: "EvOne", quote: "invented" }] }] })).status, 403)
-  const finished = await job("finish", { findings })
+  const finished = await job("finish", { findings: [
+    { ...findings[0], title: "x".repeat(161) },
+    { ...findings[0], evidence: [{ eventId: "EvOne", quote: "invented" }] },
+    { ...findings[0], evidence: [{ eventId: "EvOne", quote: decision.toUpperCase().replaceAll(" ", "  ") }] },
+    ...findings.slice(1),
+  ] })
   assert.equal(finished.status, 201, await finished.clone().text())
   assert.equal((await job("finish", { findings })).status, 201)
   const owner = await connectMcp(app.url, { id: fixtures.alice, token: "alice-token" })

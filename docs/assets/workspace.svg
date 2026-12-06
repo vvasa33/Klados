@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 580" fill="none" role="img" aria-label="Klados workspace">
+  <rect width="1040" height="580" rx="18" fill="#121212"/>
+  <rect x="0.5" y="0.5" width="1039" height="579" rx="18" stroke="#6b6b6b"/>
+  <rect x="16" y="16" width="292" height="548" rx="11" fill="#1c1c1c" stroke="#6b6b6b"/>
+  <rect x="320" y="16" width="704" height="548" rx="11" fill="#1c1c1c" stroke="#6b6b6b"/>
+
+  <g transform="translate(36 34) scale(1.25)" stroke="#EDEDED" stroke-width="1.4" stroke-linecap="round">
+    <g transform="translate(8 8) scale(0.82) translate(-8 -8)">
+      <path d="M4.2 3.1V12.9"/>
+      <path d="M5.65 3.1a1.45 1.45 0 1 1-2.9 0 1.45 1.45 0 0 1 2.9 0Z"/>
+      <path d="M5.65 12.9a1.45 1.45 0 1 1-2.9 0 1.45 1.45 0 0 1 2.9 0Z"/>
+      <path d="M13.25 6.2a1.45 1.45 0 1 1-2.9 0 1.45 1.45 0 0 1 2.9 0Z"/>
+      <path d="M4.2 4.6C4.2 6.2 6.3 6.2 8.1 6.2H10.3"/>
+    </g>
+  </g>
+  <text x="64" y="51" fill="#EDEDED" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="20" font-weight="700">Klados</text>
+
+  <rect x="28" y="76" width="268" height="28" rx="8" fill="#333333"/>
+  <path d="M40 84h8.5v8.5H40z" stroke="#EDEDED" stroke-width="1.3"/>
+  <path d="M43 87.2h2.5M43 89.4h2.5" stroke="#EDEDED" stroke-width="1.3" stroke-linecap="round"/>
+  <text x="56" y="94" fill="#EDEDED" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700">Overview</text>
+
+  <path d="M40 116h10v8H40z" stroke="#ADADAD" stroke-width="1.3"/>
+  <path d="M40 119h10M40 121.5h10" stroke="#ADADAD" stroke-width="1.3"/>
+  <text x="56" y="126" fill="#ADADAD" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700">Context explorer</text>
+
+  <circle cx="45" cy="150" r="5" stroke="#ADADAD" stroke-width="1.3"/>
+  <path d="M45 147.2v2.2M43.6 148.4h2.8" stroke="#ADADAD" stroke-width="1.2" stroke-linecap="round"/>
+  <text x="56" y="155" fill="#ADADAD" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700">Agents &amp; runs</text>
+
+  <text x="36" y="192" fill="#EDEDED" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700">Tasks</text>
+
+  <rect x="28" y="204" width="268" height="72" rx="8" fill="#333333"/>
+  <text x="40" y="230" fill="#EDEDED" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700">Verify the rotation flow</text>
+  <text x="280" y="230" fill="#EDB861" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="end">waiting</text>
+  <text x="40" y="252" fill="#ADADAD" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12">Proposed task</text>
+
+  <rect x="28" y="284" width="268" height="72" rx="8" fill="#333333"/>
+  <text x="40" y="310" fill="#EDEDED" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700">Passkey requirements</text>
+  <text x="280" y="310" fill="#ADADAD" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="end">proposed</text>
+  <text x="40" y="332" fill="#ADADAD" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12">Proposed task</text>
+
+  <text x="36" y="386" fill="#EDEDED" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700">Integrations</text>
+  <g transform="translate(36 402) scale(1)" stroke="#ADADAD" stroke-width="1.4" stroke-linecap="round">
+    <g transform="translate(8 8) scale(0.82) translate(-8 -8)">
+      <path d="M4.2 3.1V12.9"/>
+      <path d="M5.65 3.1a1.45 1.45 0 1 1-2.9 0 1.45 1.45 0 0 1 2.9 0Z"/>
+      <path d="M5.65 12.9a1.45 1.45 0 1 1-2.9 0 1.45 1.45 0 0 1 2.9 0Z"/>
+      <path d="M13.25 6.2a1.45 1.45 0 1 1-2.9 0 1.45 1.45 0 0 1 2.9 0Z"/>
+      <path d="M4.2 4.6C4.2 6.2 6.3 6.2 8.1 6.2H10.3"/>
+    </g>
+  </g>
+  <text x="58" y="415" fill="#ADADAD" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700">Klados</text>
+  <path fill="#ADADAD" d="M36 438.2a6.2 6.2 0 0 0-2 11.4c.3.06.42-.13.42-.3v-1.05c-1.72.37-2.08-.83-2.08-.83-.28-.71-.69-.9-.69-.9-.56-.38.04-.37.04-.37.62.04.95.64.95.64.55.95 1.45.67 1.8.51.05-.4.22-.67.39-.83-1.37-.15-2.81-.69-2.81-3.06 0-.67.24-1.23.64-1.66-.06-.15-.28-.79.06-1.65 0 0 .52-.16 1.69.64a5.8 5.8 0 0 1 3.08 0c1.17-.8 1.69-.64 1.69-.64.34.86.13 1.5.06 1.65.4.43.64.99.64 1.66 0 2.38-1.45 2.9-2.82 3.06.22.19.42.56.42 1.14v1.68c0 .17.11.36.43.3A6.2 6.2 0 0 0 36 438.2Z"/>
+  <text x="58" y="447" fill="#ADADAD" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700">GitHub</text>
+
+  <circle cx="44" cy="530" r="14" fill="#59DB9E"/>
+  <text x="44" y="535" fill="#121212" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">A</text>
+  <text x="66" y="535" fill="#EDEDED" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">Owner</text>
+
+  <text x="344" y="58" fill="#EDEDED" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="22" font-weight="700">Key rotation</text>
+  <text x="344" y="82" fill="#ADADAD" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">The finding, the work it proposes, and the code it depends on.</text>
+
+  <rect x="344" y="106" width="656" height="78" rx="8" fill="#333333"/>
+  <text x="360" y="136" fill="#EDEDED" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700">Finding</text>
+  <text x="360" y="160" fill="#ADADAD" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">Sign-in fails after key rotation.</text>
+
+  <rect x="344" y="196" width="656" height="78" rx="8" fill="#333333"/>
+  <text x="360" y="226" fill="#EDEDED" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700">Proposed task</text>
+  <text x="360" y="250" fill="#EDB861" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700">Waiting</text>
+  <text x="418" y="250" fill="#ADADAD" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">&#183; Verify the rotation flow in staging.</text>
+
+  <rect x="344" y="286" width="656" height="78" rx="8" fill="#333333"/>
+  <text x="360" y="316" fill="#EDEDED" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700">Agent result</text>
+  <text x="360" y="340" fill="#59DB9E" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700">Ready</text>
+  <text x="408" y="340" fill="#ADADAD" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13">&#183; Test evidence ready for human review.</text>
+
+  <text x="344" y="404" fill="#EDEDED" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700">Codebase relationships</text>
+
+  <rect x="344" y="420" width="656" height="112" rx="8" fill="#333333"/>
+  <circle cx="430" cy="468" r="8" stroke="#EDEDED" stroke-width="1.6"/>
+  <path d="M438 468h132" stroke="#6B6B6B" stroke-width="1.4"/>
+  <rect x="578" y="454" width="100" height="28" rx="8" fill="#262626"/>
+  <text x="628" y="473" fill="#EDB861" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="700" text-anchor="middle">depends on</text>
+  <path d="M678 468h132" stroke="#6B6B6B" stroke-width="1.4"/>
+  <circle cx="826" cy="468" r="8" stroke="#EDEDED" stroke-width="1.6"/>
+  <text x="430" y="500" fill="#EDEDED" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">signIn</text>
+  <text x="826" y="500" fill="#EDEDED" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">refreshSession</text>
+</svg>

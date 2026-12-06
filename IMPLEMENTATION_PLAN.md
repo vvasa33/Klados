@@ -418,3 +418,17 @@ from vault.decrypted_secrets where name = 'klados_ingestion_cron_secret';
 - The saved `SLACK-SMOKE-02` event reached a terminal failure after three extraction attempts and produced no matching task. Scheduler connectivity passed. Live task extraction remains open.
 
 - Production replay passed on API revision `af7824b`. The original `SLACK-SMOKE-02` event processed on its first attempt after replay and produced one Slack-linked, unassigned proposed task (`9dd946ce-7e95-4a57-b1c5-4c0b4402f9e6`). The focused Slack integration test and API type check passed before release.
+
+## Milestone 12 — Google Meet transcription pilot
+
+- [x] Add one-project opt-in, delegated Google OAuth, and registration of the active conference occurrence.
+- [x] Add authenticated Pub/Sub and scheduled reconciliation, project-scoped transcript access, partial transcript review, and 30-day retention.
+- [x] Add scoped Cloud Run task extraction with verified quotes, explicit assignment, inferred routing suggestions, and clarification through the Calls page.
+- [x] Run the workspace build, lint, type checks, and local tests.
+- [ ] Deploy to an approved development Workspace and verify a real Meet-to-agent run.
+
+Local verification passed all 40 workspace tests. The Meet tests use simulated Google, Cloud Run, and extraction responses with the real Nest routes and embedded PostgreSQL migrations. They cover employee-bound OAuth state, recurring links, duplicate deliveries and callbacks, paging across transcript sessions, partial transcript approval, explicit and inferred ownership, invented evidence, tenant isolation, task lifecycle, early deletion, and expiry during extraction.
+
+Hosted verification requires an approved internal Google Workspace OAuth client, the pilot project, Google Cloud ingress configuration, and a protected Vercel preview connected to development Supabase. The migration and infrastructure have not been applied to a hosted environment. See the [Google Meet setup and acceptance steps](infrastructure/google-cloud/README.md#google-meet-pilot).
+
+After merging the latest `main`, the Meet migration moved to `20261206000200` to follow the Slack retry migration. All 41 workspace tests passed alongside build, lint, and type checks. The hosted Meet test is still pending.

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, UseGuards } from "@nestjs/common"
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, UseGuards } from "@nestjs/common"
 import { z } from "zod"
 import { checkData } from "./data-errors"
 import { id, parse, text } from "./validation"
@@ -92,6 +92,9 @@ export class TenancyController {
   async accept(@Caller() principal: Principal, @Body() body: unknown) {
     const { invitationId } = parse(z.strictObject({ invitationId: id }), body)
     const { data, error } = await principal.db.rpc("join_workspace", { invite: invitationId })
+    if (error?.code === "42501") {
+      throw new ForbiddenException("This invitation could not be accepted. Use the invited email address, confirm your email, or ask for a new link.")
+    }
     checkData(error)
     return { organizationId: data }
   }

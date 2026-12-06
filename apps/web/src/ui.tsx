@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { AlertCircle, ArrowUpRight, Inbox, LoaderCircle } from "lucide-react"
 import type { FormEvent, ReactNode } from "react"
+import { Link } from "react-router-dom"
 import { Button } from "../components/ui/button"
 import { GithubMark, SlackMark } from "./logo"
 import { Person } from "./person"
-import { label, safeLink } from "./routes"
+import { date, label, safeLink } from "./routes"
 import type { Source } from "./types"
 
 export { Button }
@@ -36,7 +37,7 @@ export function useAction() {
   const cache = useQueryClient()
   return useMutation({ mutationFn: (action: () => Promise<unknown>) => action(), onSuccess: () => cache.invalidateQueries() })
 }
-export function Form({ children, submit, onDone }: { children: ReactNode; submit: (data: FormData) => Promise<unknown>; onDone?: (data: unknown) => void }) {
+export function Form({ children, submit, onDone, successMessage = "Saved." }: { children: ReactNode; submit: (data: FormData) => Promise<unknown>; onDone?: (data: unknown) => void; successMessage?: string }) {
   const action = useAction()
   function handle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -44,7 +45,7 @@ export function Form({ children, submit, onDone }: { children: ReactNode; submit
     action.mutate(() => submit(data), { onSuccess: onDone })
   }
   return <form className="form" onSubmit={handle}><fieldset disabled={action.isPending}>{children}</fieldset>
-    <ErrorNote error={action.error} />{action.isSuccess && <p className="notice" role="status">Saved.</p>}
+    <ErrorNote error={action.error} />{action.isSuccess && successMessage && <p className="notice" role="status">{successMessage}</p>}
   </form>
 }
 export const value = (data: FormData, name: string) => String(data.get(name) ?? "").trim()
@@ -81,8 +82,14 @@ export function SourceLinks({ source }: { source?: Source | null }) {
     {source?.intelligence?.evidence?.slice(0, 3).map((evidence, index) => {
       const href = safeLink(evidence.url)
       const kind = hostKind(evidence.url)
+      const author = evidence.author ? <Person name={evidence.author} /> : null
       return <div className="quote" key={index}><p>{evidence.quote}</p>
-        {href && <a className="text-link" href={href} target="_blank" rel="noreferrer">{kind === "slack" ? <SlackMark size={14} /> : kind === "github" ? <GithubMark size={14} /> : null}{evidence.author ? <Person name={evidence.author} /> : "Original message"} <ArrowUpRight size={13} /></a>}
+        {source?.meetCallId ? <Link className="text-link" to={`/calls/${encodeURIComponent(source.meetCallId)}`}>
+          {author ?? "Call transcript"} <span>· {date(evidence.occurredAt)}</span>
+        </Link> : href && <a className="text-link" href={href} target="_blank" rel="noreferrer">
+          {kind === "slack" ? <SlackMark size={14} /> : kind === "github" ? <GithubMark size={14} /> : null}
+          {author ?? "Original message"} <ArrowUpRight size={13} />
+        </a>}
       </div>
     })}
     {source?.run_id && <p>Agent run <code>{source.run_id}</code></p>}

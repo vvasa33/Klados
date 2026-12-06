@@ -45,7 +45,7 @@ async function withAskpass<T>(token: string, fn: (env: NodeJS.ProcessEnv) => Pro
   }
 }
 
-function gitEnv(extra: NodeJS.ProcessEnv = process.env) {
+function gitEnv(extra: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   return {
     ...extra,
     GIT_TERMINAL_PROMPT: "0",
@@ -56,7 +56,7 @@ function gitEnv(extra: NodeJS.ProcessEnv = process.env) {
   }
 }
 
-async function git(cwd: string, args: string[], env = gitEnv()) {
+async function git(cwd: string, args: string[], env: NodeJS.ProcessEnv = gitEnv()) {
   const clean = { ...env }
   if (!clean.GIT_ASKPASS) delete clean.GIT_ASKPASS
   delete clean.SSH_ASKPASS

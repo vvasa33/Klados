@@ -384,3 +384,15 @@ Set `GITHUB_APP_SLUG` on the API and register `<frontend origin>/integrations` a
 - Applied migrations `00600`, `00700`, `00900`, and `01000` to the linked production Supabase project. Updated the auth site URL and redirect allowlist and verified API CORS for the production frontend origin.
 - All 38 local tests, builds, type checks, and lint passed. Hosted checks passed for the public landing page, direct SPA routes, real browser sign-in and workspace rendering, membership and integration status reads, and tenant isolation. Two existing test employees completed a labeled production MCP smoke from finding and recommendation through approval, lease, result submission, and independent review.
 - Live GitHub installation, Slack ingestion, and Cloud Run execution are still pending production configuration and verification. The earlier Cloud Run setup trusts the preview subject and has a preview callback origin.
+
+## Milestone 12 — Google Meet transcription pilot
+
+- [x] Add one-project opt-in, delegated Google OAuth, and registration of the active conference occurrence.
+- [x] Add authenticated Pub/Sub and scheduled reconciliation, project-scoped transcript access, partial transcript review, and 30-day retention.
+- [x] Add scoped Cloud Run task extraction with verified quotes, explicit assignment, inferred routing suggestions, and clarification through the Calls page.
+- [x] Run the workspace build, lint, type checks, and local tests.
+- [ ] Deploy to an approved development Workspace and verify a real Meet-to-agent run.
+
+Local verification passed all 40 workspace tests. The Meet tests use simulated Google, Cloud Run, and extraction responses with the real Nest routes and embedded PostgreSQL migrations. They cover employee-bound OAuth state, recurring links, duplicate deliveries and callbacks, paging across transcript sessions, partial transcript approval, explicit and inferred ownership, invented evidence, tenant isolation, task lifecycle, early deletion, and expiry during extraction.
+
+Hosted verification requires an approved internal Google Workspace OAuth client, the pilot project, Google Cloud ingress configuration, and a protected Vercel preview connected to development Supabase. The migration and infrastructure have not been applied to a hosted environment. See the [Google Meet setup and acceptance steps](infrastructure/google-cloud/README.md#google-meet-pilot).

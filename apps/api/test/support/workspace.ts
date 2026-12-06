@@ -7,6 +7,7 @@ import { NestFactory } from "@nestjs/core"
 import { AppModule } from "../../src/app.module"
 import { EXECUTION_RUNTIME, type ExecutionRuntime } from "../../src/execution/execution.service"
 import { SlackClient } from "../../src/intelligence/slack.client"
+import { MeetClient } from "../../src/calls/meet.client"
 import { GitHubClient } from "../../src/github/github.client"
 import type { ExecutionProvider } from "../../src/execution/providers/provider.interface"
 
@@ -25,7 +26,8 @@ const accounts = new Map([
   ["alice-token", fixtures.alice], ["bob-token", fixtures.bob], ["carol-token", fixtures.carol],
 ])
 const tables = new Set(["memberships", "projects", "context", "tasks", "task_context", "agents", "agent_runs", "structural_graphs", "github_repositories", "github_deliveries",
-  "slack_oauth_states", "slack_installations", "slack_channels", "slack_users", "ingestion_events", "task_coordination", "task_dependencies"])
+  "slack_oauth_states", "slack_installations", "slack_channels", "slack_users", "ingestion_events", "task_coordination", "task_dependencies",
+  "meet_calls", "meet_connections", "meet_transcript_entries", "meet_call_items", "meet_oauth_states"])
 
 function identifier(name: string) {
   assert.match(name, /^[a-z_]+$/)
@@ -84,14 +86,23 @@ async function query(tx: Transaction, request: IncomingMessage, path: URL) {
     join_workspace: ["invite"],
     workspace_members: ["org"],
     change_workspace_member: ["org", "member_id", "next_role"],
+    register_meet_call: ["org", "project", "actor", "conference_key", "space_key", "link"],
+    record_meet_event: ["delivery", "conference_key"],
+    reserve_meet_poll: [],
+    store_meet_transcript: ["call_key", "entries", "incomplete"],
+    finish_meet_extraction: ["call_key", "job_key", "items", "failed"],
+    review_meet_call: ["call_key", "action"],
+    clarify_meet_item: ["call_key", "item_key", "task_title", "task_description", "criteria", "assignee"],
+    meet_eligible_members: ["org"],
+    expire_meet_data: [],
   } as const
   const rpc = path.pathname.split("/").at(-1) as keyof typeof intelligenceRpc
   if (path.pathname.startsWith("/rest/v1/rpc/") && Object.hasOwn(intelligenceRpc, rpc)) {
     const input = await body(request)
     const keys = intelligenceRpc[rpc]
-    const args = keys.map((key) => key === "findings" ? JSON.stringify(input[key]) : input[key])
+    const args = keys.map((key) => ["findings", "items", "entries"].includes(key) ? JSON.stringify(input[key]) : input[key])
     const call = `${identifier(rpc)}(${keys.map((_, index) => `$${index + 1}`).join(",")})`
-    if (rpc === "claim_ingestion" || rpc === "workspace_members") return (await tx.query(`select * from ${call}`, args)).rows
+    if (["claim_ingestion", "workspace_members", "reserve_meet_poll", "meet_eligible_members"].includes(rpc)) return (await tx.query(`select * from ${call}`, args)).rows
     return (await tx.query<{ value: boolean | string | null }>(`select ${call} as value`, args)).rows[0]?.value ?? null
   }
   const storagePrefix = "/storage/v1/object/structural-graphs/"
@@ -112,7 +123,7 @@ async function query(tx: Transaction, request: IncomingMessage, path: URL) {
   }).join(", ")
   const filters: string[] = []
   for (const [key, value] of path.searchParams) {
-    if (["select", "order", "offset", "limit"].includes(key)) continue
+    if (["select", "order", "offset", "limit", "on_conflict"].includes(key)) continue
     const column = identifier(key)
     if (value.startsWith("eq.")) {
       const operand = value.slice(3)
@@ -147,8 +158,11 @@ async function query(tx: Transaction, request: IncomingMessage, path: URL) {
     }
     case "POST": {
       const fields = Object.entries(await body(request))
-      const upsert = table === "slack_users" && request.headers.prefer?.includes("resolution=merge-duplicates")
-        ? " on conflict (workspace,external_user) do update set user_id = excluded.user_id" : ""
+      const conflicts: Record<string, string> = {
+        slack_users: " on conflict (workspace,external_user) do update set user_id = excluded.user_id",
+        meet_connections: " on conflict (organization_id,user_id) do update set google_user = excluded.google_user, refresh_token = excluded.refresh_token",
+      }
+      const upsert = request.headers.prefer?.includes("resolution=merge-duplicates") ? conflicts[table] ?? "" : ""
       sql = `insert into ${from} (${fields.map(([name]) => identifier(name)).join(", ")}) values
         (${fields.map(([, value]) => bind(value)).join(", ")})${upsert}${returning}`
       break
@@ -284,6 +298,8 @@ export async function workspace(provider?: ExecutionProvider, aliceRole: "member
       close,
       github: api.get(GitHubClient),
       slack: api.get(SlackClient),
+      meet: api.get(MeetClient),
+      db,
       asUser: <T>(id: string, callback: (tx: Transaction) => Promise<T>) =>
         db.transaction(async (tx) => {
           await assume(tx, id)

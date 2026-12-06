@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Session } from "@supabase/supabase-js"
-import { Bot, Cable, CircleHelp, Command, Database, FolderKanban, LayoutDashboard, ListChecks, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react"
+import { Bot, Cable, CircleHelp, Command, Database, FolderKanban, LayoutDashboard, ListChecks, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Sun, Video } from "lucide-react"
 import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { apiClient, supabase, type Api } from "./api"
@@ -19,7 +19,7 @@ export const memberName = (members: Member[], id?: string | null) =>
 
 const navigation = [
   ["/overview", "Overview", LayoutDashboard], ["/tasks", "Task queue", ListChecks],
-  ["/context", "Context explorer", Database], ["/agents", "Agents & runs", Bot],
+  ["/calls", "Calls", Video], ["/context", "Context explorer", Database], ["/agents", "Agents & runs", Bot],
   ["/projects", "Projects & people", FolderKanban], ["/integrations", "Integrations", Cable], ["/mcp-setup", "MCP setup", CircleHelp],
 ] as const
 
@@ -57,12 +57,12 @@ export function WorkspaceShell() {
     localStorage.setItem("klados-org", id)
     localStorage.removeItem("klados-project")
     setSelection({ org: id, project: null })
-    if (pathname.startsWith("/tasks/") || pathname.startsWith("/context/")) void navigate("/overview")
+    if (pathname.startsWith("/tasks/") || pathname.startsWith("/context/") || pathname.startsWith("/calls/")) void navigate("/overview")
   }
   function selectProject(id: string) {
     localStorage.setItem("klados-project", id)
     setSelection({ org: orgId ?? null, project: id })
-    if (pathname.startsWith("/tasks/") || pathname.startsWith("/context/")) void navigate("/overview")
+    if (pathname.startsWith("/tasks/") || pathname.startsWith("/context/") || pathname.startsWith("/calls/")) void navigate("/overview")
   }
   function toggleTheme() {
     const theme = dark ? "light" : "dark"

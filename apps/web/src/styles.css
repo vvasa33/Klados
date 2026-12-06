@@ -192,3 +192,6 @@ section .rows > .simple-row { padding-inline: 0; }
 .project-management summary { color: var(--accent); }
 
 .panel.project-management { padding: 12px 16px; }
+
+.consent { display: flex; align-items: flex-start; gap: .6rem; }
+.consent input { flex: 0 0 auto; width: auto; margin-top: .25rem; }

@@ -11,9 +11,9 @@ export type Task = {
 }
 export type Source = {
   github?: { url?: string; repository?: string; author?: { login?: string }; commit?: string };
-  intelligence?: { kind?: string; confidence?: number; evidence?: { url?: string; quote?: string; author?: string }[] };
+  intelligence?: { kind?: string; confidence?: number; evidence?: { url?: string; quote?: string; author?: string; occurredAt?: string }[] };
   structural?: { graphId: string; entityId: string };
-  system?: string; run_id?: string
+  system?: string; run_id?: string; meetCallId?: string
 }
 export type ContextRecord = {
   id: string; title: string; content: string; type: string; created_at: string; project_id: string; author_user_id: string; source: Source

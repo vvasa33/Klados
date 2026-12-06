@@ -1,4 +1,5 @@
 import { Controller, Get, Module } from "@nestjs/common"
+import { CallsModule } from "./calls/calls.module"
 import { AgentsModule } from "./agents/agents.module"
 import { ContextModule } from "./context/context.module"
 import { McpModule } from "./mcp/mcp.module"
@@ -14,7 +15,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [TenancyModule, ContextModule, TasksModule, AgentsModule, McpModule],
+  imports: [TenancyModule, ContextModule, TasksModule, AgentsModule, McpModule, CallsModule],
   controllers: [HealthController],
 })
 export class AppModule {}

@@ -131,7 +131,7 @@
       "agentState": "Waiting on approval",
       "approval": "Approve",
       "scope": "auth-gateway, sessions",
-      "change": "Point session checks in auth-gateway at the sessions service.",
+      "change": "Harbor will change auth-gateway so the session check calls sessions instead of opening the token store itself. TokenVerifier stays in auth-gateway. It still checks the bearer token, then hands the request to sessions. The direct token-store read inside the session check comes out. SessionStore in sessions already has the lookup. The gateway will call that instead of copying the check. The public route stays as it is. Only the session check moves.",
       "fromTheThread": "Point the session check in auth-gateway at sessions. Leave the public route alone.",
       "sources": [
         {

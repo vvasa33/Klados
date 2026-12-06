@@ -88,7 +88,7 @@ export function IntegrationsPage() {
 }
 
 function ProjectIntegrations() {
-  const { api, org, project, members } = useWorkspace()
+  const { api, org, project } = useWorkspace()
   const organizationId = org?.organization.id
   const scope = { organizationId, projectId: project?.id }
   const manager = Boolean(org && org.role !== "member")
@@ -241,6 +241,11 @@ function SlackSetup() {
             <Field label="Public channel ID"><input name="channel" pattern="C[A-Z0-9]{2,31}" placeholder="C…" required /></Field>
             <Button type="submit">Connect channel</Button>
           </Form>}
+          {manager && <label className="simple-row">
+            <span>Notify Slack threads when Klados proposes a task</span>
+            <input type="checkbox" checked={slack.data.taskNotifications} disabled={action.isPending}
+              onChange={(event) => { const enabled = event.target.checked; action.mutate(() => api.post("/slack/task-notifications", { organizationId, enabled })) }} />
+          </label>}
           {manager && <details><summary>Slack identity mapping</summary><Form submit={(form) => api.post("/slack/map-user", { organizationId, slackUserId: value(form, "slackId"), userId: value(form, "employee") })}>
             <Field label="Slack user ID"><input name="slackId" required /></Field>
             <Field label="Employee"><select name="employee" required defaultValue=""><option value="" disabled>Select employee</option>

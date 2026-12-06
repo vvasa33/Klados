@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEq
 import { HttpException, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common"
 import { setting } from "../github/github.client"
 
-export const scopes = "channels:read,channels:history"
+export const scopes = "channels:read,channels:history,chat:write"
 export function verifySlack(raw: Buffer | undefined, timestamp: string | undefined, signature: string | undefined) {
   if (!raw || !timestamp || !/^\d{10}$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300 ||
     !signature || !/^v0=[a-f0-9]{64}$/.test(signature)) throw new UnauthorizedException("Invalid or expired Slack request")
@@ -41,6 +41,16 @@ export class SlackClient {
   async channel(channel: string, token: string) {
     return this.request<{ channel: { is_channel?: boolean; is_private?: boolean; is_member?: boolean; is_archived?: boolean;
       is_shared?: boolean; is_ext_shared?: boolean } }>("conversations.info", { channel }, token)
+  }
+
+  async notifyTask(channel: string, thread: string, text: string, reviewUrl: string, token: string) {
+    const blocks = JSON.stringify([
+      { type: "section", text: { type: "plain_text", text } },
+      { type: "section", text: { type: "mrkdwn", text: `<${reviewUrl}|Review task in Klados>` } },
+    ])
+    await this.request("chat.postMessage", { channel, thread_ts: thread, text: text + "\n" + reviewUrl, blocks,
+      mrkdwn: "false", parse: "none",
+      unfurl_links: "false", unfurl_media: "false" }, token)
   }
 
   async revoke(token: string) {

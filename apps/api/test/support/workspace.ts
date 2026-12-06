@@ -25,7 +25,7 @@ const accounts = new Map([
   ["alice-token", fixtures.alice], ["bob-token", fixtures.bob], ["carol-token", fixtures.carol],
 ])
 const tables = new Set(["memberships", "projects", "context", "tasks", "task_context", "agents", "agent_runs", "structural_graphs", "github_repositories", "github_deliveries",
-  "slack_oauth_states", "slack_installations", "slack_channels", "slack_users", "ingestion_events", "task_coordination", "task_dependencies"])
+  "slack_oauth_states", "slack_installations", "slack_channels", "slack_task_notifications", "slack_users", "ingestion_events", "task_coordination", "task_dependencies"])
 
 function identifier(name: string) {
   assert.match(name, /^[a-z_]+$/)

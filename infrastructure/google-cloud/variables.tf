@@ -41,3 +41,9 @@ variable "vercel_preview_secret_id" {
   type    = string
   default = null
 }
+
+variable "enable_profile_scheduler" {
+  type        = bool
+  default     = false
+  description = "Dispatch opted-in developer profile learning every minute through the Klados API."
+}

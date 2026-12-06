@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, Query, UseGuards } from "@nestjs/common"
+import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, Patch, Post, Query, UseGuards } from "@nestjs/common"
 import { AuthGuard, type Principal } from "../auth/auth.guard"
 import { Caller } from "../auth/principal.decorator"
 import { TasksService } from "./tasks.service"
@@ -26,6 +26,12 @@ export class TasksController {
   @Patch(":id")
   update(@Caller() principal: Principal, @Param("id") id: string, @Body() body: unknown) {
     return this.tasks.update(principal, id, body)
+  }
+
+  @Get(":id/assignee-recommendations")
+  @Header("Cache-Control", "no-store")
+  recommendAssignees(@Caller() principal: Principal, @Param("id") id: string) {
+    return this.tasks.recommendAssignees(principal, id)
   }
 
   @Post(":id/approve")

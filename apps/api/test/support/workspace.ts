@@ -8,6 +8,8 @@ import { AppModule } from "../../src/app.module"
 import { EXECUTION_RUNTIME, type ExecutionRuntime } from "../../src/execution/execution.service"
 import { SlackClient } from "../../src/intelligence/slack.client"
 import { GitHubClient } from "../../src/github/github.client"
+import { ProfileIdentities } from "../../src/profiles/profile-identities"
+import { ProfileLearning } from "../../src/profiles/profile-learning"
 import type { ExecutionProvider } from "../../src/execution/providers/provider.interface"
 
 export const fixtures = {
@@ -25,7 +27,8 @@ const accounts = new Map([
   ["alice-token", fixtures.alice], ["bob-token", fixtures.bob], ["carol-token", fixtures.carol],
 ])
 const tables = new Set(["memberships", "projects", "context", "tasks", "task_context", "agents", "agent_runs", "structural_graphs", "github_repositories", "github_deliveries",
-  "slack_oauth_states", "slack_installations", "slack_channels", "slack_users", "ingestion_events", "task_coordination", "task_dependencies"])
+  "slack_oauth_states", "slack_installations", "slack_channels", "slack_users", "ingestion_events", "task_coordination", "task_dependencies", "developer_profiles", "developer_profile_facts",
+  "developer_profile_jobs", "developer_profile_link_requests"])
 
 function identifier(name: string) {
   assert.match(name, /^[a-z_]+$/)
@@ -83,13 +86,20 @@ async function query(tx: Transaction, request: IncomingMessage, path: URL) {
     invite_workspace_member: ["org", "invite_email"],
     join_workspace: ["invite"],
     workspace_members: ["org"],
+    change_developer_profile: ["org", "action", "args"],
+    recommend_task_assignees: ["task_key"],
+    developer_profile_learning: ["org", "operation", "args"],
+    finish_developer_profile_link: ["state_digest", "provider", "external_account", "team"],
+    reserve_developer_profile_job: ["job_key"],
+    claim_developer_profile_job: ["job_key", "source_key"],
+    finish_developer_profile_job: ["job_key", "source_key", "proposals", "failure"],
     change_workspace_member: ["org", "member_id", "next_role"],
   } as const
   const rpc = path.pathname.split("/").at(-1) as keyof typeof intelligenceRpc
   if (path.pathname.startsWith("/rest/v1/rpc/") && Object.hasOwn(intelligenceRpc, rpc)) {
     const input = await body(request)
     const keys = intelligenceRpc[rpc]
-    const args = keys.map((key) => key === "findings" ? JSON.stringify(input[key]) : input[key])
+    const args = keys.map((key) => ["findings", "args", "proposals"].includes(key) ? JSON.stringify(input[key]) : input[key])
     const call = `${identifier(rpc)}(${keys.map((_, index) => `$${index + 1}`).join(",")})`
     if (rpc === "claim_ingestion" || rpc === "workspace_members") return (await tx.query(`select * from ${call}`, args)).rows
     return (await tx.query<{ value: boolean | string | null }>(`select ${call} as value`, args)).rows[0]?.value ?? null
@@ -284,6 +294,8 @@ export async function workspace(provider?: ExecutionProvider, aliceRole: "member
       close,
       github: api.get(GitHubClient),
       slack: api.get(SlackClient),
+      profiles: api.get(ProfileLearning),
+      profileIdentities: api.get(ProfileIdentities),
       asUser: <T>(id: string, callback: (tx: Transaction) => Promise<T>) =>
         db.transaction(async (tx) => {
           await assume(tx, id)

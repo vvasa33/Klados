@@ -221,6 +221,9 @@ importers:
       '@vercel/oidc':
         specifier: 5.0.1
         version: 5.0.1
+      jose:
+        specifier: 6.2.19
+        version: 6.2.19
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2

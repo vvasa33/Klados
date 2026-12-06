@@ -384,3 +384,19 @@ Set `GITHUB_APP_SLUG` on the API and register `<frontend origin>/integrations` a
 - Applied migrations `00600`, `00700`, `00900`, and `01000` to the linked production Supabase project. Updated the auth site URL and redirect allowlist and verified API CORS for the production frontend origin.
 - All 38 local tests, builds, type checks, and lint passed. Hosted checks passed for the public landing page, direct SPA routes, real browser sign-in and workspace rendering, membership and integration status reads, and tenant isolation. Two existing test employees completed a labeled production MCP smoke from finding and recommendation through approval, lease, result submission, and independent review.
 - Live GitHub installation, Slack ingestion, and Cloud Run execution are still pending production configuration and verification. The earlier Cloud Run setup trusts the preview subject and has a preview callback origin.
+
+## Developer profiles
+
+- [x] Add owner-only workspace profiles to employee MCP. Add opt-in, read-only task assignee recommendations to REST, MCP, and the task view.
+- [x] Add background suggestions with separate opt-ins for Klados, GitHub, and Slack and conversational review.
+- [ ] Verify both milestones on an authorized hosted environment with live accounts and integrations.
+
+The first milestone passed the build, lint, type checks, and 39 tests. Local acceptance used embedded PostgreSQL and three employee MCP sessions to verify profile privacy, project-scoped matching, REST and MCP result parity, and unchanged task assignment. Hosted verification remains open.
+
+### Profile learning and hosted acceptance
+
+- Apply the two profile migrations to the authorized development database. Deploy the Nest API, web app, and updated Cloud Run runner image. In the Google Cloud configuration, enable `enable_profile_scheduler` and copy the `profile_scheduler_api_environment` outputs to the API. The scheduler calls the dispatch endpoint once a minute with a dedicated Google OIDC identity. Use a development API endpoint reachable by the scheduler.
+- Register a GitHub OAuth app and Slack OpenID sign-in with the matching `/developer-profile/link/github/callback` and `/developer-profile/link/slack/callback` API redirects. Set the corresponding `PROFILE_GITHUB_*` and `PROFILE_SLACK_*` settings in Vercel. The repository app and channel bot continue to supply signed events through the existing integration settings. [GitHub OAuth](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) · [Slack OpenID](https://docs.slack.dev/authentication/sign-in-with-slack/)
+- Using two employees in a development workspace, ask an editor agent to remember a preference and a work area. Verify that the owner sees the preference and the task creator receives only the opted-in names and workload counts. In chat, verify and enable each source. Submit and independently complete a task, merge a PR, and send a direct statement about reply preferences in a selected Slack channel. Check the live Cloud Run claims and confirm that each suggestion becomes a profile fact only after chat approval. Disable a source during an in-flight job and verify the result remains cleared.
+
+The second milestone passed the build, lint, type checks, and all 40 tests. Local acceptance exercised signed GitHub and Slack deliveries and independently reviewed Klados task results through PostgreSQL, mock launches, runner callbacks, and employee MCP review. It covered identity callback replay, wrong Slack workspace rejection, channel selection, attribution, duplicate deliveries and results, stale approval, and disabling a source during a job. Hosted account linking, scheduler authentication, and model execution remain open pending an authorized development deployment and provider configuration.

@@ -5,6 +5,10 @@ import { apiClient, type Actor, type CoordinationFixture } from "./coordination"
 
 export const toolNames = [
   "search_context", "get_context", "publish_context", "update_context", "create_task", "list_tasks",
+  "get_my_developer_profile", "remember_developer_profile_fact", "forget_developer_profile_fact",
+  "set_developer_profile_routing", "reset_developer_profile", "recommend_task_assignees",
+  "get_developer_profile_learning", "link_developer_profile_identity", "set_developer_profile_source",
+  "list_developer_profile_suggestions", "review_developer_profile_suggestion",
   "get_task", "assign_task", "link_task_context", "start_task", "submit_task_result",
   "create_agent", "list_agents", "get_agent", "update_agent",
   "import_structural_graph", "search_structural_context", "get_structural_entity",

@@ -91,6 +91,14 @@ export class TasksService {
     return { ...task, context: await this.contextPage(principal, task, 0, 25) }
   }
 
+  async recommendAssignees(principal: Principal, taskId: string) {
+    const task = await this.find(principal, taskId)
+    await this.requireEditor(principal, task)
+    const { data, error } = await principal.db.rpc("recommend_task_assignees", { task_key: task.id })
+    checkData(error)
+    return { items: data as { userId: string; displayName: string | null; activeTaskCount: number }[] }
+  }
+
   async listContext(principal: Principal, taskId: string, input: unknown) {
     const { offset, limit } = parse(z.strictObject(page), input)
     return this.contextPage(principal, await this.find(principal, taskId), offset, limit)

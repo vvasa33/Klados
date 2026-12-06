@@ -94,6 +94,12 @@ export function TaskDetail() {
   const assigned = data?.assigned_user_id === session.user.id
   const canReview = manager || assigned
   const blocked = details?.dependencies.some(({ status }) => status !== "completed")
+  const recommendations = useQuery({
+    queryKey: ["assignee-recommendations", session.user.id, taskId],
+    queryFn: () => api.get<{ items: { userId: string; displayName: string | null; activeTaskCount: number }[] }>(`/tasks/${taskId}/assignee-recommendations`),
+    enabled: false,
+    gcTime: 0,
+  })
   const change = (name: string) => action.mutate(() => api.post(`/tasks/${taskId}/${name}`, {}))
   return <><Link className="back text-link" to="/tasks"><ArrowLeft size={15} /> Task queue</Link>
     <QueryState query={task}>{data && <>
@@ -133,10 +139,20 @@ export function TaskDetail() {
         <Section title="Next action">
           <dl className="facts"><dt>Priority</dt><dd><Badge value={data.priority} /></dd><dt>Assignee</dt><dd>{memberName(members, data.assigned_user_id)}</dd></dl>
           {details?.recommendation && <p>{details.recommendation.rationale}{details.recommendation.suggested_user_id && <> Suggested: {memberName(members, details.recommendation.suggested_user_id)}.</>}</p>}
-          {["proposed", "approved"].includes(data.status) && (owner || manager) && <Form submit={(form) => api.patch(`/tasks/${taskId}`, { assignedUserId: value(form, "assignee") || null })}>
-            <Field label="Change assignee"><select name="assignee" defaultValue={data.assigned_user_id ?? ""}><option value="">Unassigned</option>{members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</select></Field>
-            <Button variant="outline" type="submit">Save assignment</Button>
-          </Form>}
+          {["proposed", "approved"].includes(data.status) && (owner || manager) && <>
+            <Button variant="outline" disabled={recommendations.isFetching} onClick={() => void recommendations.refetch()}>Find suggested assignees</Button>
+            {recommendations.isFetching ? <p role="status">Finding suggested assignees…</p>
+              : recommendations.isError ? <ErrorNote error={recommendations.error} />
+              : recommendations.data && (recommendations.data.items.length ? <ol>
+                {recommendations.data.items.map(({ userId, displayName, activeTaskCount }) => <li key={userId}>
+                  {displayName ?? memberName(members, userId)} · {activeTaskCount} active {activeTaskCount === 1 ? "task" : "tasks"}
+                </li>)}
+              </ol> : <p>No matching assignees found.</p>)}
+            <Form submit={(form) => api.patch(`/tasks/${taskId}`, { assignedUserId: value(form, "assignee") || null })}>
+              <Field label="Change assignee"><select name="assignee" defaultValue={data.assigned_user_id ?? ""}><option value="">Unassigned</option>{members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</select></Field>
+              <Button variant="outline" type="submit">Save assignment</Button>
+            </Form>
+          </>}
           {data.status === "proposed" && canReview && <div className="actions">
             <Button disabled={action.isPending} onClick={() => change("approve")}><CircleCheck size={16} /> Approve task</Button>
             <Button variant="outline" disabled={action.isPending} onClick={() => change("dismiss")}>Dismiss</Button></div>}

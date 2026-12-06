@@ -46,6 +46,7 @@ const itemSchema = z.object({
   user: z.object({ login: z.string().max(100), id: externalId }).nullish(),
   title: z.string().max(1024).optional(), body: z.string().nullish(), html_url: z.url().max(1000),
   updated_at: z.iso.datetime().optional(), created_at: z.iso.datetime().optional(), submitted_at: z.iso.datetime().nullish(),
+  merged: z.boolean().optional(), merged_at: z.iso.datetime().nullish(),
   commit_id: z.string().regex(/^[0-9a-f]{40}$/).optional(),
   head: z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/) }).optional(),
 })
@@ -211,6 +212,7 @@ export class GitHubService {
         record_source: { github: { event, action: payload.action, url, deliveryId: key, repositoryId: repo.repository_id,
           repository: repo.repository, author: item?.user ?? payload.sender, actor: payload.sender, timestamp: item?.submitted_at ?? item?.updated_at ??
             item?.created_at ?? this.pushTimestamp(payload.head_commit), before: payload.before,
+          ...(event === "pull_request" && payload.action === "closed" && item?.user && item.merged && item.merged_at ? { mergedAt: item.merged_at } : {}),
           commit: item?.commit_id ?? item?.head?.sha ?? payload.after } },
       })
       if (event === "push" && !payload.deleted && payload.after && payload.ref === `refs/heads/${payload.repository.default_branch}`) {

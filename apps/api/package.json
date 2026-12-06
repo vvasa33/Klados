@@ -20,6 +20,7 @@
     "@supabase/supabase-js": "^2.89.0",
     "@vercel/functions": "3.12.1",
     "@vercel/oidc": "5.0.1",
+    "jose": "6.2.19",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "zod": "^4.1.0"

@@ -9,9 +9,10 @@ import { TasksModule } from "../tasks/tasks.module"
 import { TenancyModule } from "../tenancy.module"
 import { McpController } from "./mcp.controller"
 import { McpService } from "./mcp.service"
+import { ProfilesModule } from "../profiles/profiles.module"
 
 @Module({
-  imports: [TenancyModule, ContextModule, TasksModule, AgentsModule, ExecutionModule, GitHubModule],
+  imports: [TenancyModule, ContextModule, TasksModule, AgentsModule, ExecutionModule, GitHubModule, ProfilesModule],
   controllers: [McpController],
   providers: [McpService, StructuralService, TaskBriefService],
 })

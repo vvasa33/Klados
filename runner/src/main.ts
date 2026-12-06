@@ -2,6 +2,7 @@ import { execute, type Claim } from "./execute.js"
 
 import { runIntelligence } from "./intelligence.js"
 import { runGraphify } from "./github.js"
+import { runProfiles } from "./profiles.js"
 
 function required(name: string) {
   const value = process.env[name]
@@ -10,7 +11,9 @@ function required(name: string) {
 }
 
 function callback(base: URL, runId: string, credential: string, previewHeaders: Record<string, string>) {
-  const route = credential.startsWith("ki1.") ? "intelligence" : credential.startsWith("gg1.") ? "github-refresh" : "agent-runs"
+  const route = credential.startsWith("kp1.") ? "developer-profiles"
+    : credential.startsWith("ki1.") ? "intelligence"
+    : credential.startsWith("gg1.") ? "github-refresh" : "agent-runs"
   return async (action: "claim" | "finish", body: object) => {
     const response = await fetch(new URL(`/internal/${route}/${runId}/${action}`, base), {
       method: "POST",
@@ -34,6 +37,7 @@ async function main() {
   delete process.env.KLADOS_VERCEL_BYPASS_SECRET
   const previewHeaders: Record<string, string> = bypass ? { "x-vercel-protection-bypass": bypass } : {}
   const send = callback(base, runId, credential, previewHeaders)
+  if (credential.startsWith("kp1.")) return runProfiles(send)
   if (credential.startsWith("ki1.")) return runIntelligence(send)
   if (credential.startsWith("gg1.")) return runGraphify(send)
   const executionId = `${required("KLADOS_JOB_RESOURCE")}/executions/${required("CLOUD_RUN_EXECUTION")}`

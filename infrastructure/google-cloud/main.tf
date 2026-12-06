@@ -166,3 +166,46 @@ output "gcp_wif_audience" {
 output "gcp_invoker_service_account" {
   value = google_service_account.invoker.email
 }
+
+resource "google_project_service" "profile_scheduler" {
+  count              = var.enable_profile_scheduler ? 1 : 0
+  service            = "cloudscheduler.googleapis.com"
+  disable_on_destroy = false
+}
+
+resource "google_service_account" "profile_scheduler" {
+  count      = var.enable_profile_scheduler ? 1 : 0
+  account_id = "klados-profile-scheduler"
+}
+
+resource "google_cloud_scheduler_job" "profile_dispatch" {
+  count            = var.enable_profile_scheduler ? 1 : 0
+  name             = "klados-profile-dispatch"
+  region           = var.region
+  schedule         = "* * * * *"
+  time_zone        = "Etc/UTC"
+  attempt_deadline = "55s"
+
+  http_target {
+    http_method = "POST"
+    uri         = local.profile_dispatch_url
+
+    oidc_token {
+      service_account_email = google_service_account.profile_scheduler[0].email
+      audience              = local.profile_dispatch_url
+    }
+  }
+
+  depends_on = [google_project_service.profile_scheduler]
+}
+
+locals {
+  profile_dispatch_url = "${trimsuffix(var.klados_api_url, "/")}/internal/developer-profiles/dispatch"
+}
+
+output "profile_scheduler_api_environment" {
+  value = var.enable_profile_scheduler ? {
+    PROFILE_SCHEDULER_SUBJECT  = google_service_account.profile_scheduler[0].unique_id
+    PROFILE_SCHEDULER_AUDIENCE = local.profile_dispatch_url
+  } : null
+}

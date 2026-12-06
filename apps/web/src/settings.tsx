@@ -88,7 +88,7 @@ export function IntegrationsPage() {
 }
 
 function ProjectIntegrations() {
-  const { api, org, project, members } = useWorkspace()
+  const { api, org, project } = useWorkspace()
   const organizationId = org?.organization.id
   const scope = { organizationId, projectId: project?.id }
   const manager = Boolean(org && org.role !== "member")

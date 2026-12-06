@@ -52,7 +52,9 @@ class IntelligenceCallbacks {
   @Get("slack/oauth/callback")
   @Redirect()
   async callback(@Query() query: Record<string, unknown>) {
-    const target = new URL("/integrations", webOrigins()[0])
+    const origins = webOrigins()
+    const origin = origins.find((candidate) => candidate.startsWith("https://")) ?? origins[0]
+    const target = new URL("/integrations", origin)
     target.hash = "slack"
     let outcome = "failed"
     if (query.error === "access_denied") outcome = "cancelled"

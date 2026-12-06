@@ -129,6 +129,7 @@
       "branch": "feat/session-checks",
       "agent": "Harbor",
       "agentState": "Waiting on approval",
+      "approval": "Approve",
       "scope": "auth-gateway, sessions",
       "change": "Point session checks in auth-gateway at the sessions service.",
       "fromTheThread": "Point the session check in auth-gateway at sessions. Leave the public route alone.",
@@ -137,7 +138,16 @@
           "brand": "Google Meet",
           "title": "Auth service split",
           "meta": "Priya Raman, Jonah Ellison, Edward Marine",
-          "body": "Point the session check in auth-gateway at sessions."
+          "body": "Point the session check in auth-gateway at sessions.",
+          "open": true,
+          "transcript": [
+            { "time": "0:12", "speaker": "Edward Marine", "line": "The session check in auth-gateway still opens the token store itself." },
+            { "time": "0:28", "speaker": "Priya Raman", "line": "TokenVerifier should stay in the gateway. The lookup belongs to sessions." },
+            { "time": "0:41", "speaker": "Jonah Ellison", "line": "SessionStore already has that lookup. Call it instead of copying the check." },
+            { "time": "0:55", "speaker": "Edward Marine", "line": "Point the session check in auth-gateway at sessions." },
+            { "time": "1:08", "speaker": "Priya Raman", "line": "Harbor can draft that against auth-gateway and sessions." },
+            { "time": "1:22", "speaker": "Edward Marine", "line": "Leave the public route as it is. Only the session check moves." }
+          ]
         },
         {
           "brand": "Slack",

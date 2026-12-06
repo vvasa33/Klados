@@ -34,7 +34,7 @@ export function useAction() {
   const cache = useQueryClient()
   return useMutation({ mutationFn: (action: () => Promise<unknown>) => action(), onSuccess: () => cache.invalidateQueries() })
 }
-export function Form({ children, submit, onDone }: { children: ReactNode; submit: (data: FormData) => Promise<unknown>; onDone?: (data: unknown) => void }) {
+export function Form({ children, submit, onDone, successMessage = "Saved." }: { children: ReactNode; submit: (data: FormData) => Promise<unknown>; onDone?: (data: unknown) => void; successMessage?: string }) {
   const action = useAction()
   function handle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -42,7 +42,7 @@ export function Form({ children, submit, onDone }: { children: ReactNode; submit
     action.mutate(() => submit(data), { onSuccess: onDone })
   }
   return <form className="form" onSubmit={handle}><fieldset disabled={action.isPending}>{children}</fieldset>
-    <ErrorNote error={action.error} />{action.isSuccess && <p className="notice" role="status">Saved.</p>}
+    <ErrorNote error={action.error} />{action.isSuccess && successMessage && <p className="notice" role="status">{successMessage}</p>}
   </form>
 }
 export const value = (data: FormData, name: string) => String(data.get(name) ?? "").trim()

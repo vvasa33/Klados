@@ -11,3 +11,11 @@ export function safeLink(url: unknown) {
   if (typeof url !== "string") return undefined
   try { return ["http:", "https:"].includes(new URL(url).protocol) ? url : undefined } catch { return undefined }
 }
+
+export function invitationCode(input: string) {
+  const value = input.trim()
+  const url = safeLink(value)
+  const link = url ? new URL(url) : undefined
+  const code = link?.pathname === "/join" ? link.searchParams.get("invite") ?? "" : value
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(code) ? code : undefined
+}

@@ -130,6 +130,8 @@
       "agent": "Harbor",
       "agentState": "Waiting on approval",
       "approval": "Approve",
+      "deny": "Deny",
+      "revise": "Revise",
       "approvedTools": ["search_context", "get_context", "search_structural_context", "get_task"],
       "addTool": "Add tool",
       "scope": "auth-gateway, sessions",

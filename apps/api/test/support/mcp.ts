@@ -8,6 +8,8 @@ export const toolNames = [
   "get_task", "assign_task", "link_task_context", "start_task", "submit_task_result",
   "create_agent", "list_agents", "get_agent", "update_agent",
   "import_structural_graph", "search_structural_context", "get_structural_entity",
+  "get_task_brief", "list_actionable_tasks", "claim_task", "link_task_dependency", "recommend_task_followup",
+  "list_github_repositories", "get_github_repository", "list_github_events", "refresh_github_graph",
   "run_agent", "list_agent_runs", "get_run_status", "get_run_result", "cancel_agent_run",
 ].sort()
 

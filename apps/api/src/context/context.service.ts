@@ -21,6 +21,7 @@ export const listContext = z.strictObject({
   projectId: id.optional(),
   type: contextType.optional(),
   authorUserId: id.optional(),
+  source: z.enum(["github", "slack", "agent"]).optional(),
   q: text(200).optional(),
   ...page,
 })
@@ -47,8 +48,12 @@ export class ContextService {
     @Inject(ProjectsService) private readonly projects: ProjectsService,
   ) {}
 
+  prepare(input: unknown) {
+    return parse(createContext, input)
+  }
+
   async create(principal: Principal, input: unknown) {
-    const { organizationId, projectId, ...fields } = parse(createContext, input)
+    const { organizationId, projectId, ...fields } = this.prepare(input)
     await this.projects.requireProject(principal, organizationId, projectId)
     const { data, error } = await principal.db.from("context").insert({
       organization_id: organizationId, project_id: projectId, ...fields,
@@ -58,7 +63,7 @@ export class ContextService {
   }
 
   async list(principal: Principal, input: unknown) {
-    const { organizationId, projectId, type, authorUserId, q, limit, offset } = parse(listContext, input)
+    const { organizationId, projectId, type, authorUserId, source, q, limit, offset } = parse(listContext, input)
     if (projectId) await this.projects.requireProject(principal, organizationId, projectId)
     else await this.organizations.requireMembership(principal, organizationId)
 
@@ -66,6 +71,9 @@ export class ContextService {
     if (projectId) query = query.eq("project_id", projectId)
     if (type) query = query.eq("type", type)
     if (authorUserId) query = query.eq("author_user_id", authorUserId)
+    if (source === "github") query = query.not("source->github", "is", null)
+    if (source === "slack") query = query.contains("source", { intelligence: { evidence: [{ source: "slack" }] } })
+    if (source === "agent") query = query.contains("source", { system: "klados-runner" })
     if (q) query = query.textSearch("search_document", q, { config: "english", type: "websearch" })
     const { data, error } = await query.order("created_at", { ascending: false })
       .order("id", { ascending: false }).range(offset, offset + limit).returns<ContextRecord[]>()
@@ -84,6 +92,24 @@ export class ContextService {
     if (!data) throw new NotFoundException("Context not found")
     await this.projects.requireProject(principal, data.organization_id, data.project_id)
     return data
+  }
+
+  async related(principal: Principal, contextId: string) {
+    const record = await this.get(principal, contextId)
+    const scope = { organizationId: record.organization_id, projectId: record.project_id }
+    const { data, error } = await principal.db.from("task_context").select("task_id")
+      .eq("organization_id", scope.organizationId).eq("project_id", scope.projectId)
+      .eq("context_id", record.id).order("task_id").limit(5)
+    checkData(error)
+    const tasks = await Promise.all((data ?? []).map(async ({ task_id }) => {
+      const found = await principal.db.from("tasks").select("id,title,status").eq("id", task_id)
+        .eq("organization_id", scope.organizationId).eq("project_id", scope.projectId).maybeSingle()
+      checkData(found.error)
+      return found.data
+    }))
+    const terms = record.title.match(/[\p{L}\p{N}_]{4,}/gu)?.slice(0, 4) ?? []
+    const related = terms.length ? await this.list(principal, { ...scope, q: terms.join(" OR "), limit: "6" }) : { items: [] }
+    return { tasks: tasks.filter(Boolean), context: related.items.filter(({ id }) => id !== record.id).slice(0, 5).map(({ id, title }) => ({ id, title })) }
   }
 
   async update(principal: Principal, contextId: string, input: unknown) {

@@ -8,7 +8,9 @@ import type { Principal } from "../auth/auth.guard"
 import { ContextService, createContext, listContext, updateContext } from "../context/context.service"
 import { ExecutionService } from "../execution/execution.service"
 import { launchRun, runList } from "../execution/execution.schemas"
+import { GitHubService, projectScope, repositoryEvents, repositoryScope } from "../github/github.service"
 import { StructuralService, graphEntity, graphImport, graphSearch } from "../structural/structural.service"
+import { TaskBriefService, followup, taskInbox } from "../tasks/task-brief.service"
 import { TasksService, addContext, createTask, listTasks, submitResult } from "../tasks/tasks.service"
 import { id, text } from "../validation"
 
@@ -67,9 +69,11 @@ function register<S extends z.ZodObject>(
 export class McpService {
   constructor(
     @Inject(ContextService) private readonly context: ContextService,
+    @Inject(TaskBriefService) private readonly briefs: TaskBriefService,
     @Inject(TasksService) private readonly tasks: TasksService,
     @Inject(AgentsService) private readonly agents: AgentsService,
     @Inject(ExecutionService) private readonly execution: ExecutionService,
+    @Inject(GitHubService) private readonly github: GitHubService,
     @Inject(StructuralService) private readonly structural: StructuralService,
   ) {}
 
@@ -100,7 +104,19 @@ export class McpService {
     register(server, "start_task", "Start work as the assignee of an approved task. Approval is a separate human action.",
       taskId, ({ taskId }) => this.tasks.transition(principal, taskId, "start"))
     register(server, "submit_task_result", "Submit the assignee's result on an in-progress task for independent review.",
-      taskId.extend(submitResult.shape), ({ taskId, ...input }) => this.tasks.transition(principal, taskId, "result", input))
+      taskId.extend({ ...submitResult.shape, claimId: id.optional() }),
+      ({ taskId, claimId, ...input }) => claimId ? this.tasks.submitClaim(principal, taskId, claimId, input)
+        : this.tasks.transition(principal, taskId, "result", input))
+    register(server, "get_task_brief", "Read the bounded project evidence, dependencies, structural references and execution history for a task.",
+      taskId, ({ taskId }) => this.briefs.assemble(principal, taskId), true)
+    register(server, "list_actionable_tasks", "Find approved tasks assigned to you and proposed handoffs that suggest you in this project.",
+      taskInbox, (input) => this.briefs.inbox(principal, input), true)
+    register(server, "claim_task", "Atomically claim and start an approved recommendation. Keep the returned claimId to submit its result.",
+      taskId, ({ taskId }) => this.tasks.claim(principal, taskId))
+    register(server, "link_task_dependency", "Add a prerequisite to a proposed task. The prerequisite must be completed before work starts.",
+      taskId.extend({ dependencyId: id }), ({ taskId, dependencyId }) => this.tasks.linkDependency(principal, taskId, dependencyId))
+    register(server, "recommend_task_followup", "Propose a follow-up after work was submitted. A handoff names a suggested employee and does not assign or approve work.",
+      followup, (input) => this.briefs.recommend(principal, input))
 
     register(server, "create_agent", "Save a reusable agent configuration for a project, without launching a workload. Capability labels grant no permission.",
       createAgent, (input) => this.agents.create(principal, input))
@@ -122,6 +138,14 @@ export class McpService {
       runId, ({ runId }) => this.execution.cancel(principal, runId))
     register(server, "import_structural_graph", "Import or refresh a Graphify code graph as gzip-compressed base64 from an authorized checkout. Organization managers only.",
       graphImport, (input) => this.structural.import(principal, input))
+    register(server, "list_github_repositories", "List connected repositories in a project.",
+      projectScope.extend({ offset: mcpPage.offset }), (input) => this.github.list(principal, input), true)
+    register(server, "get_github_repository", "Read a connected repository and compare its desired and imported revisions.",
+      repositoryScope, (input) => this.github.get(principal, input), true)
+    register(server, "list_github_events", "Find ingested GitHub changes, issues, pull requests, and comments. Use get_context for content.",
+      repositoryEvents, (input) => this.github.events(principal, input), true)
+    register(server, "refresh_github_graph", "Request a Graphify snapshot of the current default branch. Organization managers only.",
+      repositoryScope, (input) => this.github.refresh(principal, input))
     this.registerStructuralReads(server, principal)
     return server
   }
@@ -162,6 +186,14 @@ export class McpService {
     }
     const assignedTask = run.task_id
     if (assignedTask && agent.allowed_capabilities.includes("tasks:read")) {
+      if (agent.allowed_capabilities.includes("context:read")) {
+        register(server, "get_task_brief", "Read bounded evidence for the task attached to this run.", taskId, async ({ taskId }) => {
+          if (taskId !== assignedTask) throw new ForbiddenException("Task is outside this run")
+          const task = await this.tasks.get(principal, taskId)
+          if (task.assigned_user_id !== run.initiated_by) throw new ForbiddenException("Task assignment changed")
+          return this.briefs.assemble(principal, taskId)
+        }, true)
+      }
       register(server, "get_task", "Retrieve the task attached to this run.",
         taskId, async ({ taskId }) => {
           if (taskId !== assignedTask) throw new ForbiddenException("Task is outside this run")

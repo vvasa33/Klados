@@ -23,6 +23,11 @@ export class ContextController {
     return this.context.get(principal, id)
   }
 
+  @Get(":id/related")
+  related(@Caller() principal: Principal, @Param("id") id: string) {
+    return this.context.related(principal, id)
+  }
+
   @Patch(":id")
   update(@Caller() principal: Principal, @Param("id") id: string, @Body() body: unknown) {
     return this.context.update(principal, id, body)

@@ -282,3 +282,83 @@ PostgreSQL stores revision metadata and the normalized structural projection. Pr
 Migration `20261205000500` was applied to the approved Klados development database. The existing Cloud Run Job was updated in place to image digest `sha256:ee6ffa3cf38a9c23f928408bb37289fbb2ffc62f27a1fb4ff2f6fdc59d4e1afd`. Its existing callback origin was retained.
 
 The [protected Milestone 5 preview](https://klados-ck0wxtrmo-klados1.vercel.app) at `33a1766` passed the hosted employee MCP workflow. Graph `64539b5a-b523-44a3-8d1a-021ffc0a9ba2` imported at revision `0781742`, and a colleague retrieved finding `0a9600d3-ed9b-4d17-8520-e4b8e6f7be1e` and its pinned relationships. The outsider could not access the graph, finding, or artifact via MCP, PostgREST, or Storage. The approved temporary importer promotion was reverted immediately after import.
+
+## Milestone 6 GitHub integration
+
+- Bind approved GitHub App installations to organizations and connect selected repositories to projects.
+- Validate signed deliveries and normalize activity into shared context.
+- Coalesce default-branch refreshes in PostgreSQL and generate pinned Graphify snapshots in the existing Cloud Run Job.
+- Verify local security and coordination, then validate a real delivery on an approved development repository.
+
+### Architecture
+
+- API operators bind a GitHub App installation to exactly one Klados organization through `GITHUB_INSTALLATIONS`. An organization owner or admin selects an installed repository and connects it to one project. The API mints metadata-only discovery tokens and single-repository read tokens for revision lookup and checkout.
+- Webhook signature verification uses the raw request body. PostgreSQL commits the delivery receipt, context record, and desired revision together. The context author field records the connecting employee. Immutable GitHub source metadata records the external author, event actor, URL, timestamp, and commit references where available.
+- Vercel acknowledges the committed delivery before dispatching Cloud Run with `waitUntil`. One database lease per repository coalesces queued revisions. The runner fetches the pinned commit, extracts regular code files without executing repository code, runs pinned Graphify in code-only mode, and returns a bounded graph. It receives only a scoped refresh credential and a short-lived repository token.
+- The existing private graph bucket stores normalized artifacts. The current snapshot pointer handles branch resets while preserving old snapshots and pinned findings. Disconnect and GitHub revocation invalidate active refreshes. Previously published context and snapshots remain available under their existing tenant policies. Reconnect after explicitly restoring access. A manager can retry a failed refresh or an expired lease through MCP.
+
+### Preview setup and acceptance
+
+1. Register a private GitHub App with repository read access to Contents, Issues, and Pull requests, plus GitHub's mandatory Metadata read access. Subscribe to Push, Issues, Issue comment, Pull request, Pull request review, and Pull request review comment. GitHub sends installation and installation repository events automatically. Install on one approved development repository using selected-repository access.
+2. Configure the branch preview with sensitive `GITHUB_WEBHOOK_SECRET` and `GITHUB_APP_PRIVATE_KEY_BASE64` values, plus `GITHUB_APP_ID` and `GITHUB_INSTALLATIONS` as a JSON object mapping installation IDs to Klados organization UUIDs. Enter secrets directly into Vercel. Set the app webhook to the approved preview's `/github/webhook`. For a protected Vercel preview, use the approved automation bypass URL configuration and keep the URL private.
+3. Apply reviewed migration `20261205000600_github` to development Supabase. Build the runner by the existing Cloud Run procedure, update the development job to the image digest and approved preview callback origin, then deploy the protected branch preview. Confirm the preview uses `EXECUTION_PROVIDER=google-cloud`.
+4. As an organization manager, POST `/github/available` with `organizationId`, `projectId`, and numeric `installationId`. POST the same fields and numeric `githubRepositoryId` to `/github/connect`. Discover the Klados `repositoryId` through `list_github_repositories`. Use `get_github_repository` to verify the initial `snapshot_revision`.
+5. Create an issue and have a repository maintainer push a small code change to the default branch. Check delivery IDs and successful responses in GitHub. Use `list_github_events`, `get_context`, and `search_structural_context` from two authorized employee sessions. Compare the snapshot revision with the push SHA. Redeliver an event and confirm one context record. Remove app access and confirm the repository disappears and subsequent deliveries cannot add records. Confirm an employee from a second tenant cannot read repository metadata, event context, or graph data.
+
+### Acceptance results
+
+- Workspace build, lint, and type checks passed. The full regression run passed 32 tests. The focused GitHub workflow passed again after adding a branch-reset check and simulating the hosted Storage duplicate response.
+- Local HTTP, MCP, and PostgreSQL checks used mocked GitHub and Cloud Run calls. They verified repository connection, initial snapshot callbacks, signature rejection, delivery deduplication, default-branch refresh coalescing and rollback, colleague reads, revocation, and tenant isolation.
+- Hosted acceptance remains open. No GitHub App credentials are configured in the local API environment. The new runner image has not been built or published, the migration has not been applied to hosted Supabase, and no real GitHub delivery or Cloud Run graph refresh has been verified. The preview setup above lists the required app installation, secrets, and deployment approvals.
+
+## Milestone 7 Slack and intelligence
+
+- Add organization-bound Slack OAuth, explicit public-channel connections, and identity mapping.
+- Normalize Slack and GitHub to the same PostgreSQL ingestion queue.
+- Process bounded windows in the existing Cloud Run Job and publish validated evidence as context and unassigned proposed tasks.
+- Verify locally, then validate against one approved Slack workspace and development preview.
+
+### Design and preview setup
+
+- The branch starts from the Milestone 5 release plus the preserved local Milestone 6 implementation. Milestone 6 hosted acceptance still has no recorded pass.
+- Slack OAuth uses one-time, organization-bound state and a workspace bot token encrypted at rest. Managers explicitly connect internal public channels and map Slack IDs to organization members. The bot must already be a member. Signed Slack deliveries outside active mappings are ignored. Revocation clears the token or channel mapping and discards queued text.
+- Slack and signed GitHub deliveries use the same normalized queue, with source IDs, authors, timestamps, links, scope, and processing state. Slack groups messages by thread or channel using a 20-second dispatch debounce. A Cloud Run extraction job can claim up to 12 records from one stream and never receives Slack credentials. It runs a single GPT-4.1 mini request with no tools, up to 1,600 output tokens, and a 35-second model deadline. Each project permits one concurrent extraction and up to 12 launches per rolling hour.
+- The API validates model output and exact evidence quotes against the claimed batch. It reuses the context and task validators and commits records, proposals, and deduplication keys atomically. Proposals are unassigned and require normal human approval. Related context IDs and exact structural label matches are recorded when available. The existing MCP context and task tools surface the records.
+- PostgreSQL retains receipts and processing state. Extracted or disconnected raw text is scrubbed from queue rows. Failed inference retries at most three times using delayed dispatch; a manager can resume pending work after a timeout or capacity limit with `POST /slack/retry`. Slack API rate-limit responses include the provider's retry delay. Missed Slack deliveries are not backfilled.
+
+### Hosted acceptance procedure
+
+1. Register a Slack development app with bot scopes `channels:read` and `channels:history`. Subscribe to `message.channels`, `member_left_channel`, `channel_archive`, `channel_deleted`, `channel_shared`, `app_uninstalled`, and `tokens_revoked`. Set the approved preview's `/slack/events` URL and allow `/slack/oauth/callback` as an OAuth redirect. Use the approved Vercel automation bypass for the webhook if preview protection requires it.
+2. Set `SLACK_APP_ID`, `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`, `SLACK_REDIRECT_URI`, and a base64 32-byte `SLACK_TOKEN_KEY` in the dev preview. Enter secrets directly into Vercel. Apply the reviewed migrations through Milestone 7 to the authorized development database and deploy the updated API and existing Cloud Run runner using the OpenAI secret.
+3. As an organization manager, POST `/slack/authorize` with `organizationId` and open the returned Slack authorization URL. Invite the bot to one internal public channel. POST `/slack/connect` with `organizationId`, `projectId`, and `channel`. Optionally POST `/slack/map-user` with `organizationId`, `slackUserId`, and `userId`.
+4. Send a short conversation with an agreed technical decision, blocker, and named action. Verify context, evidence, and one unassigned proposed task using two employee MCP sessions. Redeliver an event and verify counts are stable. Verify rejection from an unconnected channel and a separate tenant.
+
+### Acceptance results
+
+- Workspace build, type checks, lint, and diff checks passed. The regression run passed all 33 tests. The focused Slack test passed again after the database claim-response validation fix.
+- Local acceptance used embedded PostgreSQL, mocked Slack OAuth and Cloud Run, and fixture extraction output. Two independent MCP clients retrieved three evidence-linked context records and one unassigned proposed task. The test rejected a stale request, invalid signature, unconnected channel, direct message, cross-tenant read, invented evidence, invalid confidence, and start-before-approval. Duplicate deliveries and completion callbacks left counts unchanged. Disconnect stopped further ingestion.
+- Hosted acceptance is open. No Slack app credentials or approved development workspace have been supplied. Production and hosted development were not changed. The runner image, live Slack delivery, and live model extraction still require the preview procedure above.
+
+## Milestone 9 proactive intelligence and coordination
+
+Milestone 8 (Google Meet) is deferred. This branch preserves the local Milestone 7 implementation. Hosted Milestone 7 acceptance remains open.
+
+- Evaluate project evidence inside PostgreSQL with bounded rules. Existing Slack extraction remains the only inference step on the ingestion path.
+- Reuse human task approval and require scoped leases for coordinated local or Cloud Run executions.
+- Expose a bounded task brief, dependencies, and explicit follow-up handoffs through existing MCP.
+
+### Implementation and acceptance
+
+- New GitHub context, Slack blockers, project findings and decisions, and results from existing tasks and cloud runs can trigger evidence-linked proposals. The evaluator uses issue markers, exact normalized title deduplication, and project full-text correlation. It skips explicit resolved markers and existing tasks with matching titles. Conflict and resolution detection is heuristic. Coordinated results and their cloud findings cannot automatically start another proposal chain. Employees can explicitly recommend follow-ups.
+- MCP exposes the employee inbox, task brief, dependency linking, atomic claim, result submission with the claim ID, and follow-up handoff suggestions. A creator or manager assigns the proposed task and the existing REST flow records human approval. Local claims expire after 30 minutes. An explicitly authorized cloud run uses the same lease slot and its existing run deadline. Completion submits for independent review.
+- The task brief includes bounded excerpts, source and structural references, unresolved dependencies, and recent run results. The cloud brief requires both task and context read capabilities and can only read the attached task.
+- Full regression run passed 34 tests. Build, type checks, lint, and diff checks passed. The focused test passed again after adding a scoped runner brief check. Two independent MCP clients exercised proposal deduplication, approval, dependency order and cycle checks, tenant isolation, simultaneous claims, invalid claim rejection, local submission, handoff discovery, and an authorized mock cloud completion. Live Cloud Run and hosted tenant checks for Milestone 9 remain open.
+- For hosted acceptance, approve the reviewed pending migrations (`00600`, `00700`, and `00900` where absent), protected development preview, and existing runner update. Use two authorized development employee accounts and the existing Cloud Run/OpenAI configuration. Repeat the local scenario on the preview, then verify the cloud run's scoped brief and attributed result. Use the Milestone 7 Slack setup if the preview also exercises live Slack delivery.
+
+## Milestone 10 product interface
+
+Google Meet remains deferred. Milestone 10 preserves the local Milestone 9 working tree, whose hosted acceptance remains open.
+
+- Replace the Next.js scaffold with a Vite SPA for the task queue, context, agents, runs, people, projects, and integrations.
+- Use authenticated organization and project APIs, email-bound invitation links, and explicit human approval and execution grants.
+- Deploy the browser application separately in Vercel project `klados-web` with `apps/web` as its root. Keep Nest in the existing `klados` project.

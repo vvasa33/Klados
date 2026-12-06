@@ -6,6 +6,8 @@ import { PGlite, type Transaction } from "@electric-sql/pglite"
 import { NestFactory } from "@nestjs/core"
 import { AppModule } from "../../src/app.module"
 import { EXECUTION_RUNTIME, type ExecutionRuntime } from "../../src/execution/execution.service"
+import { SlackClient } from "../../src/intelligence/slack.client"
+import { GitHubClient } from "../../src/github/github.client"
 import type { ExecutionProvider } from "../../src/execution/providers/provider.interface"
 
 export const fixtures = {
@@ -22,7 +24,8 @@ export const fixtures = {
 const accounts = new Map([
   ["alice-token", fixtures.alice], ["bob-token", fixtures.bob], ["carol-token", fixtures.carol],
 ])
-const tables = new Set(["memberships", "projects", "context", "tasks", "task_context", "agents", "agent_runs", "structural_graphs"])
+const tables = new Set(["memberships", "projects", "context", "tasks", "task_context", "agents", "agent_runs", "structural_graphs", "github_repositories", "github_deliveries",
+  "slack_oauth_states", "slack_installations", "slack_channels", "slack_users", "ingestion_events", "task_coordination", "task_dependencies"])
 
 function identifier(name: string) {
   assert.match(name, /^[a-z_]+$/)
@@ -48,6 +51,49 @@ async function query(tx: Transaction, request: IncomingMessage, path: URL) {
     return (await tx.query("select * from publish_run_finding($1,$2,$3)",
       [input.run_key, input.finding_title, input.finding_content])).rows
   }
+  if (path.pathname === "/rest/v1/rpc/reserve_github_refresh") {
+    const input = await body(request)
+    return (await tx.query("select * from reserve_github_refresh($1,$2)", [input.repo_id, input.job_id])).rows
+  }
+  if (path.pathname === "/rest/v1/rpc/ingest_github_delivery") {
+    const input = await body(request)
+    const result = await tx.query<{ value: string | null }>("select ingest_github_delivery($1,$2,$3,$4,$5,$6,$7,$8,$9) value",
+      [input.delivery, input.installation, input.repository_id_arg, input.revoked, input.record_title,
+        input.record_content, input.record_source, input.branch, input.revision])
+    return result.rows[0]?.value
+  }
+  if (path.pathname === "/rest/v1/rpc/finish_github_refresh") {
+    const input = await body(request)
+    const result = await tx.query<{ value: string | null }>("select finish_github_refresh($1,$2,$3,$4) value",
+      [input.job_id, input.artifact_digest, input.artifact_graph, input.failure])
+    return result.rows[0]?.value
+  }
+  const intelligenceRpc = {
+    ingest_slack_message: ["workspace_id", "channel_id", "event_id", "thread_id", "author_id", "occurred", "url", "message"],
+    disconnect_slack: ["workspace_id", "channel_id", "control_id"],
+    reserve_ingestion: ["project_key", "job_key"],
+    claim_ingestion: ["job_key"],
+    finish_ingestion: ["job_key", "findings", "failed"],
+    link_task_dependency: ["task_key", "prerequisite"],
+    claim_coordinated_task: ["task_key"],
+    submit_coordinated_task: ["task_key", "claim", "outcome"],
+    propose_task_followup: ["task_key", "headline", "evidence", "handoff"],
+    create_workspace: ["workspace_name", "workspace_slug"],
+    create_workspace_project: ["org", "project_name", "project_slug"],
+    invite_workspace_member: ["org", "invite_email"],
+    join_workspace: ["invite"],
+    workspace_members: ["org"],
+    change_workspace_member: ["org", "member_id", "next_role"],
+  } as const
+  const rpc = path.pathname.split("/").at(-1) as keyof typeof intelligenceRpc
+  if (path.pathname.startsWith("/rest/v1/rpc/") && Object.hasOwn(intelligenceRpc, rpc)) {
+    const input = await body(request)
+    const keys = intelligenceRpc[rpc]
+    const args = keys.map((key) => key === "findings" ? JSON.stringify(input[key]) : input[key])
+    const call = `${identifier(rpc)}(${keys.map((_, index) => `$${index + 1}`).join(",")})`
+    if (rpc === "claim_ingestion" || rpc === "workspace_members") return (await tx.query(`select * from ${call}`, args)).rows
+    return (await tx.query<{ value: boolean | string | null }>(`select ${call} as value`, args)).rows[0]?.value ?? null
+  }
   const storagePrefix = "/storage/v1/object/structural-graphs/"
   if (request.method === "POST" && path.pathname.startsWith(storagePrefix)) {
     for await (const _chunk of request) { void _chunk }
@@ -60,6 +106,7 @@ async function query(tx: Transaction, request: IncomingMessage, path: URL) {
   const params: unknown[] = []
   const bind = (value: unknown) => `$${params.push(value)}`
   const select = path.searchParams.get("select")?.split(",").map((name) => {
+    if (name === "*") return name
     const column = identifier(name)
     return ["updated_at", "agent_revision"].includes(name) ? `${column}::text as ${column}` : column
   }).join(", ")
@@ -67,7 +114,11 @@ async function query(tx: Transaction, request: IncomingMessage, path: URL) {
   for (const [key, value] of path.searchParams) {
     if (["select", "order", "offset", "limit"].includes(key)) continue
     const column = identifier(key)
-    if (value.startsWith("eq.")) filters.push(`${column} = ${bind(value.slice(3))}`)
+    if (value.startsWith("eq.")) {
+      const operand = value.slice(3)
+      filters.push(`${column} = ${bind(key === "active" ? operand === "true" : operand)}`)
+    }
+    else if (value.startsWith("gt.")) filters.push(`${column} > ${bind(value.slice(3))}`)
     else if (value.startsWith("cs.")) filters.push(`${column} @> ${bind(value.slice(3))}::jsonb`)
     else if (value === "is.null") filters.push(`${column} is null`)
     else if (value.startsWith("wfts(english).")) {
@@ -96,8 +147,10 @@ async function query(tx: Transaction, request: IncomingMessage, path: URL) {
     }
     case "POST": {
       const fields = Object.entries(await body(request))
+      const upsert = table === "slack_users" && request.headers.prefer?.includes("resolution=merge-duplicates")
+        ? " on conflict (workspace,external_user) do update set user_id = excluded.user_id" : ""
       sql = `insert into ${from} (${fields.map(([name]) => identifier(name)).join(", ")}) values
-        (${fields.map(([, value]) => bind(value)).join(", ")})${returning}`
+        (${fields.map(([, value]) => bind(value)).join(", ")})${upsert}${returning}`
       break
     }
     case "PATCH": {
@@ -161,6 +214,10 @@ export async function workspace(provider?: ExecutionProvider, aliceRole: "member
       }
     } catch (error) {
       const code = (error as { code?: string }).code ?? "TEST"
+      if (code === "23505" && service && path.pathname.startsWith("/storage/v1/object/structural-graphs/")) {
+        response.writeHead(400).end(JSON.stringify({ error: "Duplicate", message: "Asset Already Exists" }))
+        return
+      }
       const status = code === "42501" ? 403 : code === "23505" ? 409 : 400
       response.writeHead(status).end(JSON.stringify({ code, statusCode: String(status), message: String(error) }))
     }
@@ -187,8 +244,10 @@ export async function workspace(provider?: ExecutionProvider, aliceRole: "member
       alter table storage.objects enable row level security;
       grant usage on schema storage to authenticated;
       grant select, insert on storage.objects to authenticated;
+      grant usage on schema storage to service_role;
+      grant insert on storage.objects to service_role;
       create schema auth;
-      create table auth.users (id uuid primary key);
+      create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz);
       create function auth.uid() returns uuid language sql stable as
         $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
       grant usage on schema auth to authenticated;
@@ -206,6 +265,8 @@ export async function workspace(provider?: ExecutionProvider, aliceRole: "member
       ($1, $2, 'Primary', 'primary'), ($3, $2, 'Secondary', 'secondary'), ($4, $5, 'Other', 'other')
     `, [project, lab, secondProject, otherProject, other])
 
+    await db.query("update auth.users set email = 'bob@example.com', email_confirmed_at = now() where id = $1", [bob])
+    await db.query("update auth.users set email = 'carol@example.com', email_confirmed_at = now() where id = $1", [carol])
     dataApi.listen(0, "127.0.0.1")
     await once(dataApi, "listening")
     const address = dataApi.address()
@@ -215,12 +276,14 @@ export async function workspace(provider?: ExecutionProvider, aliceRole: "member
     process.env.SUPABASE_SECRET_KEY = "test-service-role-key"
     process.env.EXECUTION_PROVIDER = "mock"
     process.env.EXECUTION_SIGNING_SECRET = "test-only-signing-material-for-local-execution"
-    api = await NestFactory.create(AppModule, { logger: false, abortOnError: false })
+    api = await NestFactory.create(AppModule, { logger: false, abortOnError: false, rawBody: true })
     if (provider) api.get<ExecutionRuntime>(EXECUTION_RUNTIME).provider = () => provider
     await api.listen(0, "127.0.0.1")
     return {
       url: await api.getUrl(),
       close,
+      github: api.get(GitHubClient),
+      slack: api.get(SlackClient),
       asUser: <T>(id: string, callback: (tx: Transaction) => Promise<T>) =>
         db.transaction(async (tx) => {
           await assume(tx, id)

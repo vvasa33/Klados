@@ -6,6 +6,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import type { Request, Response } from "express"
 import { AuthGuard, type Principal } from "../auth/auth.guard"
 import { Caller } from "../auth/principal.decorator"
+import { webOrigins } from "../auth/web-origins"
 import { bearer } from "../execution/run-credentials"
 import { ExecutionService } from "../execution/execution.service"
 import { McpService } from "./mcp.service"
@@ -15,7 +16,7 @@ class McpOriginGuard implements CanActivate {
     const http = context.switchToHttp()
     http.getResponse<Response>().setHeader("Cache-Control", "no-store")
     const origin = http.getRequest<Request>().headers.origin
-    if (origin !== undefined && origin !== (process.env.WEB_ORIGIN ?? "http://localhost:3000")) {
+    if (origin !== undefined && !webOrigins().includes(origin)) {
       throw new ForbiddenException("Origin is not allowed")
     }
     return true

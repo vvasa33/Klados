@@ -105,6 +105,13 @@ export class StructuralService {
     let query = principal.db.from("structural_graphs").select(`${metadata},graph`)
       .eq("organization_id", organizationId).eq("project_id", projectId).eq("repository", repository)
     if (graphId) query = query.eq("id", graphId)
+    else {
+      const { data: github, error } = await principal.db.from("github_repositories").select("snapshot_id")
+        .eq("organization_id", organizationId).eq("project_id", projectId)
+        .eq("repository", repository).eq("active", true).maybeSingle<{ snapshot_id: string | null }>()
+      checkData(error)
+      if (github?.snapshot_id) query = query.eq("id", github.snapshot_id)
+    }
     const { data, error } = await query.order("generated_at", { ascending: false })
       .order("imported_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle<Snapshot>()
     checkData(error)

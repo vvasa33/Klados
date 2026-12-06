@@ -8,6 +8,6 @@ import { configuredRuntime, EXECUTION_RUNTIME, ExecutionService } from "./execut
   imports: [TenancyModule, AgentsModule],
   controllers: [ExecutionController, RunnerController],
   providers: [ExecutionService, { provide: EXECUTION_RUNTIME, useFactory: configuredRuntime }],
-  exports: [ExecutionService],
+  exports: [ExecutionService, EXECUTION_RUNTIME],
 })
 export class ExecutionModule {}

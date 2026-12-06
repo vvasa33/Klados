@@ -106,7 +106,7 @@ test("authorized MCP run survives disconnect, reads the task and context, publis
     assert.equal(claim.taskId, task.id)
     worker = await connectMcp(fixture.url, { id: runId, token: claim.mcpToken })
     const names = (await worker.listTools()).tools.map(({ name }) => name).sort()
-    assert.deepEqual(names, ["get_context", "get_structural_entity", "get_task", "publish_context", "search_context", "search_structural_context"])
+    assert.deepEqual(names, ["get_context", "get_structural_entity", "get_task", "get_task_brief", "publish_context", "search_context", "search_structural_context"])
     await deny(worker, "run_agent", { ...input, grant: authorization })
     await deny(worker, "get_context", { contextId: foreign.id }, 404)
     await deny(worker, "get_task", { taskId: crypto.randomUUID() }, 403)

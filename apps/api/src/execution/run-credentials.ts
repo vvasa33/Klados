@@ -4,7 +4,7 @@ import { z } from "zod"
 
 const claims = z.strictObject({ subject: z.uuid(), binding: z.string(), expires: z.number().int() })
 type Claims = z.output<typeof claims>
-export type CredentialKind = "kg1" | "kr1" | "km1"
+export type CredentialKind = "kg1" | "kr1" | "km1" | "gg1" | "ki1"
 
 export class RunCredentials {
   constructor(private readonly secret: string | undefined) {}

@@ -3,14 +3,10 @@
   "compilerOptions": {
     "lib": ["dom", "dom.iterable", "esnext"],
     "module": "esnext",
-    "moduleResolution":"bundler",
+    "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "noEmit": true,
-    "isolatedModules": true,
-    "incremental": true,
-    "plugins": [{"name":"next"}],
-    "paths": {"@/*": ["./*"]}
+    "types": ["vite/client", "node"]
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "include": ["src", "components", "vite.config.ts"]
 }

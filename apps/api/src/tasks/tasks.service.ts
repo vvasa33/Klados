@@ -128,6 +128,28 @@ export class TasksService {
     return this.write(principal, task, { status: to, ...(result !== undefined ? { result } : {}) })
   }
 
+  async claim(principal: Principal, taskId: string) {
+    await this.find(principal, taskId)
+    const { data, error } = await principal.db.rpc("claim_coordinated_task", { task_key: taskId })
+    checkData(error)
+    return { claimId: data }
+  }
+
+  async submitClaim(principal: Principal, taskId: string, claimId: string, input: unknown) {
+    const { result } = parse(submitResult, input)
+    await this.find(principal, taskId)
+    const { error } = await principal.db.rpc("submit_coordinated_task", { task_key: taskId, claim: parse(id, claimId), outcome: result })
+    checkData(error)
+    return this.get(principal, taskId)
+  }
+
+  async linkDependency(principal: Principal, taskId: string, dependencyId: string) {
+    await this.find(principal, taskId)
+    const { error } = await principal.db.rpc("link_task_dependency", { task_key: taskId, prerequisite: parse(id, dependencyId) })
+    checkData(error)
+    return { linked: true }
+  }
+
   async link(principal: Principal, taskId: string, input: unknown) {
     const { contextId } = parse(addContext, input)
     const task = await this.find(principal, taskId)

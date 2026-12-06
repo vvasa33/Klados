@@ -1,0 +1,168 @@
+import { useQuery } from "@tanstack/react-query"
+import { Cable, Copy, GitBranch, Users } from "lucide-react"
+import { useState } from "react"
+import { Link } from "react-router-dom"
+import { apiUrl, supabase } from "./api"
+import type { Page, Repository, Slack } from "./types"
+import { Badge, Button, Empty, ErrorNote, Field, Form, Heading, QueryState, Section, useAction, value } from "./ui"
+import { memberName, useWorkspace } from "./workspace"
+
+function workspaceFields() {
+  return <><Field label="Name"><input name="name" maxLength={120} required /></Field>
+    <Field label="URL slug"><input name="slug" maxLength={80} pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="team-platform" required /></Field></>
+}
+const workspaceInput = (data: FormData) => ({ name: value(data, "name"), slug: value(data, "slug") })
+
+export function ProjectsPage() {
+  const { api, org, projects, members, selectProject } = useWorkspace()
+  const [share, setShare] = useState("")
+  const [copied, setCopied] = useState(false)
+  const action = useAction()
+  const orgPath = `/organizations/${org?.organization.id}`
+  return <><Heading title="Projects & people" description="Set up project boundaries and invite employees to your organization." />
+    <div className="detail-grid"><div className="stack">
+      {org && <Section title="Projects">
+        {projects.length ? projects.map(({ id, name, slug }) => <div className="simple-row" key={id}>
+          <div><strong>{name}</strong><small>{slug}</small></div><Button variant="outline" asChild><Link to="/tasks" onClick={() => selectProject(id)}>Open queue</Link></Button>
+        </div>) : <Empty>Create the first project to connect integrations and track work.</Empty>}
+        {org.role !== "member" && <Form submit={(form) => api.post(`${orgPath}/projects`, workspaceInput(form))}>
+          {workspaceFields()}<Button type="submit">Create project</Button>
+        </Form>}
+      </Section>}
+      {org && <Section title="Employees">
+        {members.map(({ user_id, role }) => <div className="simple-row" key={user_id}><div><strong>{memberName(members, user_id)}</strong><small>{user_id}</small></div>
+          {org.role === "owner" && role !== "owner" ? <select aria-label={`Role for ${memberName(members, user_id)}`} value={role} disabled={action.isPending}
+            onChange={(event) => { const role = event.target.value; action.mutate(() => api.patch(`${orgPath}/members/${user_id}`, { role })) }}>
+            <option value="member">Member</option><option value="admin">Admin</option><option value="remove">Remove member</option>
+          </select> : <Badge value={role} />}
+        </div>)}
+        <ErrorNote error={action.error} />
+      </Section>}
+    </div><div className="stack">
+      {org && org.role !== "member" && <Section title="Invite employee">
+        <p>Create a seven-day link for a specific email address. Share the link with the recipient.</p>
+        <Form submit={(form) => api.post(`${orgPath}/invitations`, { email: value(form, "email") })} onDone={(data) => {
+          setShare(location.origin + "/join?invite=" + encodeURIComponent((data as { invitationId: string }).invitationId))
+          setCopied(false)
+        }}>
+          <Field label="Employee email"><input name="email" type="email" required /></Field><Button type="submit"><Users size={15} /> Create link</Button>
+        </Form>
+        {share && <><Field label="Invitation link"><input value={share} readOnly /></Field><Button variant="outline" onClick={() => {
+          void navigator.clipboard.writeText(share).then(() => setCopied(true)).catch(() => setCopied(false))
+        }}><Copy size={15} /> {copied ? "Copied" : "Copy link"}</Button></>}
+      </Section>}
+      <Section title="Create organization"><Form submit={(form) => api.post("/organizations", workspaceInput(form))}>
+        {workspaceFields()}<Button variant={org ? "outline" : "default"} type="submit">Create organization</Button>
+      </Form><Link className="text-link" to="/join">Join with an invitation</Link></Section>
+      {org && projects.length > 0 && <Section title="Connect your tools"><p>Map GitHub repositories and Slack channels to your project.</p>
+        <Button asChild variant="outline"><Link to="/integrations">Integration setup</Link></Button></Section>}
+    </div></div>
+  </>
+}
+
+export function IntegrationsPage() {
+  const { api, org, project, members } = useWorkspace()
+  const organizationId = org?.organization.id
+  const scope = { organizationId, projectId: project?.id }
+  const manager = Boolean(org && org.role !== "member")
+  const repos = useQuery({ queryKey: ["repositories", scope], queryFn: () => api.mcp<Page<Repository>>("list_github_repositories", scope), enabled: Boolean(project) })
+  const slack = useQuery({ queryKey: ["slack", organizationId], queryFn: () => api.get<Slack>(`/slack/status/${organizationId}`), enabled: Boolean(org) })
+  const action = useAction()
+  const [installation, setInstallation] = useState<number>()
+  const [available, setAvailable] = useState<{ id: number; full_name: string }[]>([])
+  const [page, setPage] = useState(1)
+  async function discover(installationId: number, pageNumber: number) {
+    const result = await api.post<{ repositories: { id: number; full_name: string }[] }>("/github/available", { ...scope, installationId, page: pageNumber })
+    setInstallation(installationId); setAvailable(result.repositories); setPage(pageNumber)
+  }
+  return <><Heading title="Integrations" description="Connect a source, then map the repository or channel to a project." />
+    <ErrorNote error={action.error} />
+    <div className="integration-grid">
+      <Section title="GitHub" action={<GitBranch size={17} />}>
+        {!project ? <Empty>Select a project for repository setup.</Empty> : <>
+          <QueryState query={repos}>{repos.data?.items.length ? repos.data.items.map((repo) =>
+            <article className="evidence" key={repo.id}><strong>{repo.repository}</strong><p className="muted">
+              {repo.snapshot_revision ? `Snapshot ${repo.snapshot_revision.slice(0, 12)}` : "No snapshot"} · {repo.desired_revision && repo.desired_revision === repo.snapshot_revision ? "Current" : "Refresh pending"}</p>
+              {repo.graph_error && <ErrorNote error={new Error(repo.graph_error)} />}
+              {manager && <div className="actions"><Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(() => api.mcp("refresh_github_graph", { ...scope, repositoryId: repo.id }))}>Refresh graph</Button>
+                <Button variant="ghost" disabled={action.isPending} onClick={() => action.mutate(() => api.post("/github/disconnect", { ...scope, repositoryId: repo.id }))}>Disconnect</Button></div>}
+            </article>) : <Empty>No repositories connected to this project.</Empty>}</QueryState>
+          {manager && <><p>Install the Klados GitHub App on an approved repository. Use its installation ID after an operator links it to this organization.</p>
+            <Form key={project.id} submit={(data) => discover(Number(value(data, "installation")), 1)}>
+              <Field label="GitHub installation ID"><input name="installation" type="number" min={1} required /></Field>
+              <Button variant="outline" type="submit">List available repositories</Button>
+            </Form>
+            {installation && <><Form submit={(form) => api.post("/github/connect", { ...scope, installationId: installation, githubRepositoryId: Number(value(form, "repository")) })}>
+              <Field label="Repository"><select name="repository" required defaultValue=""><option value="" disabled>Choose repository</option>
+                {available.map(({ id, full_name }) => <option value={id} key={id}>{full_name}</option>)}</select></Field>
+              <Button type="submit">Connect repository</Button>
+            </Form><div className="actions">
+              {page > 1 && <Button variant="ghost" onClick={() => action.mutate(() => discover(installation, page - 1))}>Previous page</Button>}
+              {available.length === 25 && <Button variant="ghost" onClick={() => action.mutate(() => discover(installation, page + 1))}>Next page</Button>}
+            </div></>}
+          </>}
+        </>}
+      </Section>
+      <Section title="Slack" action={<Cable size={17} />}>
+        <QueryState query={slack}>{slack.data?.connected ? <>
+          <p><Badge value="connected" /> Workspace <code>{slack.data.workspace}</code></p>
+          {slack.data.channels.filter(({ project_id }) => project_id === project?.id).map(({ channel }) => <div className="simple-row" key={channel}><code>{channel}</code>
+            {manager && <Button variant="ghost" disabled={action.isPending} onClick={() => action.mutate(() => api.post("/slack/disconnect", { ...scope, channel }))}>Disconnect</Button>}</div>)}
+          {manager && project && <Form submit={(form) => api.post("/slack/connect", { ...scope, channel: value(form, "channel") })}>
+            <p>Invite the bot to an internal public channel, then enter its channel ID.</p>
+            <Field label="Public channel ID"><input name="channel" pattern="C[A-Z0-9]{2,31}" placeholder="C…" required /></Field>
+            <Button type="submit">Map channel to project</Button>
+          </Form>}
+          {manager && <details><summary>Slack identity mapping</summary><Form submit={(form) => api.post("/slack/map-user", { organizationId, slackUserId: value(form, "slackId"), userId: value(form, "employee") })}>
+            <Field label="Slack user ID"><input name="slackId" required /></Field>
+            <Field label="Employee"><select name="employee" required defaultValue=""><option value="" disabled>Select employee</option>
+              {members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</select></Field>
+            <Button type="submit" variant="outline">Map identity</Button>
+          </Form></details>}
+          {manager && <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(() => api.post("/slack/revoke", { organizationId }))}>Revoke Slack access</Button>}
+        </> : <><Empty>No Slack workspace connected.</Empty>{manager && <Button disabled={action.isPending} onClick={() => action.mutate(async () => {
+          const { url } = await api.post<{ url: string }>("/slack/authorize", { organizationId })
+          const target = new URL(url)
+          if (target.origin !== "https://slack.com") throw new Error("Unexpected Slack sign-in URL.")
+          location.assign(target)
+        })}>Connect Slack workspace</Button>}</>}</QueryState>
+      </Section>
+    </div>
+  </>
+}
+
+export function McpSetup() {
+  const endpoint = apiUrl + "/mcp"
+  const [client, setClient] = useState("Codex")
+  const [notice, setNotice] = useState("")
+  const commands: Record<string, string> = {
+    Codex: `codex mcp add klados --url "${endpoint}" --bearer-token-env-var KLADOS_ACCESS_TOKEN\ncodex mcp list`,
+    "Claude Code": `claude mcp add --transport http klados "${endpoint}" --header "Authorization: Bearer \${KLADOS_ACCESS_TOKEN}"\nclaude mcp list`,
+    Cursor: JSON.stringify({ mcpServers: { klados: { url: endpoint, headers: { Authorization: "Bearer ${env:KLADOS_ACCESS_TOKEN}" } } } }, null, 2),
+  }
+  return <><Heading title="MCP setup" description="Connect your existing coding agent using your employee identity." />
+    <Section title="Connect a client">
+      <p>Use a short-lived access token. Keep it in your shell environment and copy a fresh token when it expires.</p>
+      <Button variant="outline" onClick={() => { void (async () => {
+        try {
+          const result = await supabase?.auth.refreshSession()
+          if (result?.error || !result?.data.session) throw new Error("Sign in again before copying a token.")
+          await navigator.clipboard.writeText(result.data.session.access_token)
+          setNotice("Access token copied. Set KLADOS_ACCESS_TOKEN in your local environment.")
+        } catch (error) { setNotice(error instanceof Error ? error.message : "Clipboard access failed.") }
+      })() }}><Copy size={15} /> Copy fresh access token</Button>
+      {notice && <p className="notice" role="status">{notice}</p>}
+      <div className="actions" aria-label="MCP client">{Object.keys(commands).map((name) =>
+        <Button variant={client === name ? "default" : "outline"} aria-pressed={client === name} key={name} onClick={() => setClient(name)}>{name}</Button>)}</div>
+      {client === "Cursor" && <p>Save this configuration in <code>.cursor/mcp.json</code> and restart Cursor with the token environment variable set.</p>}
+      <pre><code>{commands[client]}</code></pre>
+    </Section>
+    <Section title="Work on an approved task">
+      <ol className="steps"><li>Call <code>list_actionable_tasks</code> with your organization and project IDs.</li>
+        <li>Read <code>get_task_brief</code>. Then call <code>claim_task</code> for recommendations or <code>start_task</code> for other approved tasks.</li>
+        <li>Call <code>submit_task_result</code> with your result and the returned <code>claimId</code>, if present.</li>
+        <li>Open the task in Klados for independent review.</li></ol>
+      <Button asChild variant="outline"><Link to="/tasks?assignee=me&status=approved">Open my approved tasks</Link></Button>
+    </Section>
+  </>
+}

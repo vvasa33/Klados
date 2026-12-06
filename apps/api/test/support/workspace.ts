@@ -20,7 +20,7 @@ export const fixtures = {
 const accounts = new Map([
   ["alice-token", fixtures.alice], ["bob-token", fixtures.bob], ["carol-token", fixtures.carol],
 ])
-const tables = new Set(["memberships", "projects", "context", "tasks", "task_context"])
+const tables = new Set(["memberships", "projects", "context", "tasks", "task_context", "run_web_events"])
 
 function identifier(name: string) {
   assert.match(name, /^[a-z_]+$/)
@@ -46,6 +46,7 @@ async function query(tx: Transaction, request: IncomingMessage, path: URL) {
     if (["select", "order", "offset", "limit"].includes(key)) continue
     const column = identifier(key)
     if (value.startsWith("eq.")) filters.push(`${column} = ${bind(value.slice(3))}`)
+    else if (value.startsWith("gte.")) filters.push(`${column} >= ${bind(value.slice(4))}`)
     else if (value === "is.null") filters.push(`${column} is null`)
     else if (value.startsWith("wfts(english).")) {
       filters.push(`${column} @@ websearch_to_tsquery('english', ${bind(value.slice("wfts(english).".length))})`)
@@ -171,6 +172,7 @@ export async function workspace() {
     assert(address && typeof address !== "string")
     process.env.SUPABASE_URL = `http://127.0.0.1:${address.port}`
     process.env.SUPABASE_PUBLISHABLE_KEY = "test-publishable-key"
+    process.env.KLADOS_FAKE_WEB = "1"
     api = await NestFactory.create(AppModule, { logger: false, abortOnError: false })
     await api.listen(0, "127.0.0.1")
     return {

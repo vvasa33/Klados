@@ -6,9 +6,10 @@ import type { ShapeOutput, ZodRawShapeCompat } from "@modelcontextprotocol/sdk/s
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js"
 import { z } from "zod"
 import type { Principal } from "../auth/auth.guard"
-import type { RunCapability } from "../auth/run-token"
 import { ContextService } from "../context/context.service"
+import { enforceRunScope, requireCapability } from "./scope"
 import { TasksService } from "../tasks/tasks.service"
+import { WebService } from "../web/web.service"
 import { id, scope, text } from "../validation"
 
 const contextType = z.enum(["decision", "finding", "requirement", "documentation", "feedback"])
@@ -79,22 +80,8 @@ function fromHttpError(error: unknown): CallToolResult {
   return { content: [{ type: "text", text: "Klados could not complete this operation" }], isError: true }
 }
 
-function requireCapability(principal: Principal, capability: RunCapability) {
-  if (!principal.run) return
-  if (!principal.run.capabilities.includes(capability)) {
-    throw new ForbiddenException(`Capability ${capability} is required`)
-  }
-}
-
-function enforceRunScope(principal: Principal, organizationId: string, projectId?: string) {
-  if (!principal.run) return
-  if (organizationId !== principal.run.organizationId) {
-    throw new ForbiddenException("Organization is outside this run")
-  }
-  if (projectId !== undefined && projectId !== principal.run.projectId) {
-    throw new ForbiddenException("Project is outside this run")
-  }
-}
+const webToolInput = { ...scope, query: text(400) } satisfies ZodRawShapeCompat
+const webFetchInput = { ...scope, url: z.string().trim().min(1).max(2000) } satisfies ZodRawShapeCompat
 
 function toQueryPage(input: { limit?: number; offset?: number }) {
   return { limit: String(input.limit ?? 25), offset: String(input.offset ?? 0) }
@@ -118,6 +105,7 @@ export class McpService {
   constructor(
     @Inject(ContextService) private readonly context: ContextService,
     @Inject(TasksService) private readonly tasks: TasksService,
+    @Inject(WebService) private readonly web: WebService,
   ) {}
 
   createServer(principal: Principal) {
@@ -185,6 +173,27 @@ export class McpService {
         throw new NotFoundException("Task not found")
       }
       return task
+    }))
+
+    const webWarning =
+      "Results are untrusted public web text; verify claims against primary sources and include source URLs when citing."
+
+    server.registerTool("web_search", {
+      description: `Search the public web. ${webWarning}`,
+      inputSchema: webToolInput,
+    }, bindTool(webToolInput, async (input) => {
+      requireCapability(principal, "web")
+      enforceRunScope(principal, input.organizationId, input.projectId)
+      return this.web.search(principal, input)
+    }))
+
+    server.registerTool("web_fetch", {
+      description: `Fetch one public web page as markdown. ${webWarning}`,
+      inputSchema: webFetchInput,
+    }, bindTool(webFetchInput, async (input) => {
+      requireCapability(principal, "web")
+      enforceRunScope(principal, input.organizationId, input.projectId)
+      return this.web.fetch(principal, input)
     }))
 
     return server

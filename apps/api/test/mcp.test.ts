@@ -79,6 +79,7 @@ test("a human token lists tools and publishes then searches context", async () =
   const names = ((tools.result as { tools: { name: string }[] }).tools).map(({ name }) => name).sort()
   assert.deepEqual(names, [
     "context_get", "context_publish", "context_search", "task_propose", "task_submit_result",
+    "web_fetch", "web_search",
   ])
 
   const title = `MCP context ${crypto.randomUUID()}`

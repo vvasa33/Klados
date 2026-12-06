@@ -1,5 +1,7 @@
-import { Body, Controller, Get, Headers, HttpCode, Inject, Module, Param, Post, Query, Req, UseGuards, type RawBodyRequest } from "@nestjs/common"
+import { timingSafeEqual } from "node:crypto"
+import { Body, Controller, Get, Headers, HttpCode, Inject, Module, Param, Post, Query, Redirect, Req, UnauthorizedException, UseGuards, type RawBodyRequest } from "@nestjs/common"
 import type { Request } from "express"
+import { webOrigins } from "../auth/web-origins"
 import { AuthGuard, type AuthenticatedRequest } from "../auth/auth.guard"
 import { ContextModule } from "../context/context.module"
 import { ExecutionModule } from "../execution/execution.module"
@@ -48,8 +50,25 @@ class IntelligenceCallbacks {
   constructor(@Inject(SlackService) private readonly slack: SlackService,
     @Inject(IntelligenceService) private readonly intelligence: IntelligenceService) {}
 
-  @Get("slack/oauth/callback") callback(@Query() query: unknown) {
-    return this.slack.callback(query)
+  @Get("slack/oauth/callback")
+  @Redirect()
+  async callback(@Query() query: Record<string, unknown>) {
+    const origins = webOrigins()
+    const origin = origins.find((candidate) => candidate.startsWith("https://")) ?? origins[0]
+    const target = new URL("/integrations", origin)
+    target.hash = "slack"
+    let outcome = "failed"
+    if (query.error === "access_denied") outcome = "cancelled"
+    else {
+      try {
+        await this.slack.callback(query)
+        outcome = "connected"
+      } catch {
+        // Keep provider errors and OAuth credentials out of the browser redirect.
+      }
+    }
+    target.searchParams.set("slack", outcome)
+    return { url: target.href, statusCode: 303 }
   }
 
   @Post("slack/events")
@@ -57,6 +76,17 @@ class IntelligenceCallbacks {
   event(@Req() req: RawBodyRequest<Request>, @Headers("x-slack-request-timestamp") timestamp: string | undefined,
     @Headers("x-slack-signature") signature: string | undefined) {
     return this.slack.event(req.rawBody, timestamp, signature, req.body)
+  }
+
+  @Post("internal/intelligence/drain")
+  @HttpCode(200)
+  drain(@Headers("authorization") auth: string | undefined) {
+    const expected = Buffer.from(process.env.INGESTION_CRON_SECRET ?? "")
+    const received = Buffer.from(bearer(auth) ?? "")
+    if (expected.length < 32 || expected.length !== received.length || !timingSafeEqual(expected, received)) {
+      throw new UnauthorizedException("Invalid scheduler credential")
+    }
+    return this.intelligence.drain()
   }
 
   @Post("internal/intelligence/:id/claim")

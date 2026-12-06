@@ -14,6 +14,7 @@ import "./styles.css"
 
 document.documentElement.dataset.theme = localStorage.getItem("klados-theme") ??
   (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+
 const cache = new QueryClient({ defaultOptions: { queries: {
   staleTime: 15000,
   retry: (count, error) => count < 1 && (!(error instanceof ApiError) || error.status >= 500),

@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Headers, HttpCode, Inject, Module, Param, Post, Query, Req, UseGuards, type RawBodyRequest } from "@nestjs/common"
+import { Body, Controller, Get, Headers, HttpCode, Inject, Module, Param, Post, Query, Redirect, Req, UseGuards, type RawBodyRequest } from "@nestjs/common"
 import type { Request } from "express"
+import { webOrigins } from "../auth/web-origins"
 import { AuthGuard, type AuthenticatedRequest } from "../auth/auth.guard"
 import { ContextModule } from "../context/context.module"
 import { ExecutionModule } from "../execution/execution.module"
@@ -48,8 +49,23 @@ class IntelligenceCallbacks {
   constructor(@Inject(SlackService) private readonly slack: SlackService,
     @Inject(IntelligenceService) private readonly intelligence: IntelligenceService) {}
 
-  @Get("slack/oauth/callback") callback(@Query() query: unknown) {
-    return this.slack.callback(query)
+  @Get("slack/oauth/callback")
+  @Redirect()
+  async callback(@Query() query: Record<string, unknown>) {
+    const target = new URL("/integrations", webOrigins()[0])
+    target.hash = "slack"
+    let outcome = "failed"
+    if (query.error === "access_denied") outcome = "cancelled"
+    else {
+      try {
+        await this.slack.callback(query)
+        outcome = "connected"
+      } catch {
+        // Keep provider errors and OAuth credentials out of the browser redirect.
+      }
+    }
+    target.searchParams.set("slack", outcome)
+    return { url: target.href, statusCode: 303 }
   }
 
   @Post("slack/events")

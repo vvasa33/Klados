@@ -132,6 +132,30 @@
       "scope": "auth-gateway, sessions",
       "change": "Point session checks in auth-gateway at the sessions service.",
       "fromTheThread": "Point the session check in auth-gateway at sessions. Leave the public route alone.",
+      "sources": [
+        {
+          "brand": "Google Meet",
+          "title": "Auth service split",
+          "meta": "Priya Raman, Jonah Ellison, Edward Marine",
+          "body": "Point the session check in auth-gateway at sessions."
+        },
+        {
+          "brand": "Slack",
+          "title": "#auth",
+          "meta": "Priya Raman",
+          "body": "Leave the public route alone. Only the session check on the gateway should move."
+        },
+        {
+          "brand": "GitHub",
+          "title": "senseguard/auth-gateway",
+          "meta": "feat/session-checks"
+        },
+        {
+          "brand": "Jira",
+          "title": "AUTH-214",
+          "meta": "Point session checks at sessions"
+        }
+      ],
       "touches": [
         { "name": "TokenVerifier", "scope": "auth-gateway" },
         { "name": "SessionStore", "scope": "sessions" }

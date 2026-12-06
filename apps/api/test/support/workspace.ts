@@ -100,7 +100,10 @@ async function assume(tx: Transaction, id: string) {
 export async function workspace() {
   const db = new PGlite()
   const dataApi = createServer(async (request, response) => {
-    const userId = accounts.get(request.headers.authorization?.slice(7) ?? "")
+    const token = request.headers.authorization?.slice(7) ?? ""
+    const impersonated = /^as\.(.+)$/.exec(token)?.[1]
+    const userId = accounts.get(token) ??
+      (impersonated && [fixtures.alice, fixtures.bob, fixtures.carol].includes(impersonated) ? impersonated : undefined)
     response.setHeader("Content-Type", "application/json")
     if (!userId) {
       response.writeHead(401).end(JSON.stringify({ message: "Invalid token" }))

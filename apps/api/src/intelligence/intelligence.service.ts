@@ -9,21 +9,22 @@ import { LaunchRejected } from "../execution/providers/provider.interface"
 import { createTask } from "../tasks/tasks.service"
 import { parse, text } from "../validation"
 
+const boundedOutput = (max: number) => text(4000).transform((value) => value.slice(0, max))
 const finding = z.strictObject({
   kind: z.enum(["decision", "finding", "blocker", "action", "requirement", "knowledge"]),
-  title: text(160), summary: text(1500), confidence: z.number().min(0).max(1),
-  evidence: z.array(z.strictObject({ eventId: text(128), quote: text(240) })).min(1).max(3),
-  task: z.strictObject({ title: text(160), description: text(1000), acceptanceCriteria: text(1000) }).optional(),
+  title: boundedOutput(160), summary: boundedOutput(1500), confidence: z.number().min(0).max(1),
+  evidence: z.array(z.strictObject({ eventId: text(128), quote: text(1500) })).min(1).max(3),
+  task: z.strictObject({ title: boundedOutput(160), description: boundedOutput(1000), acceptanceCriteria: boundedOutput(1000) }).nullish().transform((task) => task ?? undefined),
 }).refine(({ kind, task }) => (kind === "action") === Boolean(task), "Action items require a task proposal")
 const claimedEvents = z.array(z.object({ external_id: z.string(), body: z.string(), occurred_at: z.string() })).max(12)
 const result = z.union([z.strictObject({ findings: z.array(z.unknown()).max(5) }), z.strictObject({ failed: z.literal(true) })])
 
 function sourceQuote(body: string, quote: string) {
-  if (body.includes(quote)) return quote
+  if (body.includes(quote)) return quote.slice(0, 240)
   // Recover the original slice when the model reformats whitespace or casing.
   const words = quote.split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
   const match = new RegExp(words.join("\\s+"), "iu").exec(body)?.[0]
-  return match && match.length <= 240 ? match : undefined
+  return match?.slice(0, 240)
 }
 const contextType = { decision: "decision", finding: "finding", blocker: "finding", action: "finding", requirement: "requirement", knowledge: "documentation" } as const
 type Event = {
@@ -95,7 +96,13 @@ export class IntelligenceService {
           const parsed = finding.safeParse(raw)
           return parsed.success ? [parsed.data] : []
         })
-        if (!candidates.length) parse(z.array(finding).max(5), outcome.findings)
+        if (!candidates.length) {
+          const validation = z.array(finding).max(5).safeParse(outcome.findings)
+          if (!validation.success) console.warn("Slack extraction validation rejected fields", validation.error.issues.map(({ path, code }) => [
+            path.filter((part) => typeof part === "number" || ["kind", "title", "summary", "confidence", "evidence", "eventId", "quote", "task", "description", "acceptanceCriteria"].includes(String(part))).join("."), code,
+          ]))
+          parse(z.array(finding).max(5), outcome.findings)
+        }
         let grounded = false
         for (const item of candidates) {
           const evidence = item.evidence.flatMap(({ eventId, quote }) => {

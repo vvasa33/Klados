@@ -14,6 +14,8 @@ test("Slack OAuth, signed channel events, bounded batch and evidence-linked prop
   t.after(app.close)
   const secret = "test-slack-signing"
   Object.assign(process.env, {
+    INGESTION_CRON_SECRET: randomBytes(32).toString("hex"),
+    WEB_ORIGIN: "http://localhost:3000,https://dashboard.example.com",
     SLACK_SIGNING_SECRET: secret, SLACK_APP_ID: "A123", SLACK_CLIENT_ID: "test-app",
     SLACK_REDIRECT_URI: app.url + "/slack/oauth/callback", SLACK_TOKEN_KEY: randomBytes(32).toString("base64"),
   })
@@ -32,9 +34,21 @@ test("Slack OAuth, signed channel events, bounded batch and evidence-linked prop
   const callback = new URL(app.url + "/slack/oauth/callback")
   callback.searchParams.set("state", new URL(url).searchParams.get("state")!)
   callback.searchParams.set("code", "test-code")
-  const installation = await fetch(callback)
-  assert.equal(installation.status, 200, await installation.clone().text())
-  assert.equal((await fetch(callback)).status, 403)
+  async function outcome(url: URL) {
+    const response = await fetch(url, { redirect: "manual" })
+    assert.equal(response.status, 303)
+    const target = new URL(response.headers.get("location")!)
+    assert.equal(target.origin, "https://dashboard.example.com")
+    assert.equal(target.pathname, "/integrations")
+    assert.equal(target.hash, "#slack")
+    assert.equal(target.searchParams.has("code"), false)
+    return target.searchParams.get("slack")
+  }
+  assert.equal(await outcome(callback), "connected")
+  assert.equal(await outcome(callback), "failed")
+  const declined = new URL(callback)
+  declined.search = "?error=access_denied"
+  assert.equal(await outcome(declined), "cancelled")
   assert.equal((await posts("/slack/connect", { ...scope, channel: "C123" }, "bob-token")).status, 403)
   await postOK("/slack/connect", { ...scope, channel: "C123" })
   await postOK("/slack/map-user", { organizationId: scope.organizationId, slackUserId: "U123", userId: fixtures.bob })
@@ -74,7 +88,12 @@ test("Slack OAuth, signed channel events, bounded batch and evidence-linked prop
   ]
   assert.equal((await job("finish", { findings: [{ ...findings[0], confidence: 2 }] })).status, 400)
   assert.equal((await job("finish", { findings: [{ ...findings[0], evidence: [{ eventId: "EvOne", quote: "invented" }] }] })).status, 403)
-  const finished = await job("finish", { findings })
+  const finished = await job("finish", { findings: [
+    { ...findings[0], title: "x".repeat(4001) },
+    { ...findings[0], evidence: [{ eventId: "EvOne", quote: "invented" }] },
+    { ...findings[0], task: null, evidence: [{ eventId: "EvOne", quote: decision.toUpperCase().replaceAll(" ", "  ") }] },
+    ...findings.slice(1),
+  ] })
   assert.equal(finished.status, 201, await finished.clone().text())
   assert.equal((await job("finish", { findings })).status, 201)
   const owner = await connectMcp(app.url, { id: fixtures.alice, token: "alice-token" })
@@ -95,7 +114,40 @@ test("Slack OAuth, signed channel events, bounded batch and evidence-linked prop
     assert.equal(start.isError, true)
   }
   await deny(outsider, "search_context", scope, 404)
+  await app.asUser(fixtures.alice, async (tx) => {
+    await tx.exec("reset role")
+    await tx.query(`insert into public.ingestion_batches(id, organization_id, project_id, finished)
+      select gen_random_uuid(), $1, $2, true from generate_series(1,11)`, [scope.organizationId, scope.projectId])
+  })
+  await app.asUser(fixtures.alice, async (tx) => {
+    await tx.exec("reset role")
+    await tx.query(`insert into public.ingestion_events
+      (source,external_id,organization_id,project_id,stream,actor,occurred_at,source_url,body,available_at)
+      values ('slack','EvQueued',$1,$2,'T123:C123:channel',$3,now(),'https://app.slack.com/archives/C123','Synthetic queued action',now()+interval '1 minute')`,
+      [scope.organizationId, scope.projectId, fixtures.alice])
+  })
+  const sweep = (authorized: boolean) => fetch(app.url + "/internal/intelligence/drain", {
+    method: "POST", headers: authorized ? { Authorization: "Bearer " + process.env.INGESTION_CRON_SECRET } : {},
+  })
+  assert.equal((await sweep(false)).status, 401)
+  const beforeReady = await sweep(true)
+  assert.equal(beforeReady.status, 200, await beforeReady.clone().text())
+  assert.deepEqual(await beforeReady.json(), { eligible: 0, failed: 0 })
+  assert.equal(launches.length, 1)
+  await app.asUser(fixtures.alice, async (tx) => {
+    await tx.exec("reset role")
+    await tx.exec("update public.ingestion_events set available_at = now() where external_id = 'EvQueued'")
+  })
+  assert.deepEqual(await (await sweep(true)).json(), { eligible: 1, failed: 0 })
+  assert.equal(launches.length, 2)
+  const retry = launches[1]!
+  const recovered = await fetch(app.url + "/internal/intelligence/" + retry.runId + "/claim", {
+    method: "POST", headers: { Authorization: "Bearer " + retry.credential },
+  })
+  assert.equal(recovered.status, 201)
+  assert.deepEqual((await recovered.json()).messages.map(({ eventId }: { eventId: string }) => eventId), ["EvQueued"])
+  assert.deepEqual(await (await sweep(true)).json(), { eligible: 0, failed: 0 })
   await postOK("/slack/disconnect", { ...scope, channel: "C123" })
   assert.equal((await send("EvAfter", { ...message, text: action })).status, 200)
-  assert.equal(launches.length, 1)
+  assert.equal(launches.length, 2)
 })

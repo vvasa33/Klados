@@ -72,6 +72,7 @@ async function query(tx: Transaction, request: IncomingMessage, path: URL) {
     ingest_slack_message: ["workspace_id", "channel_id", "event_id", "thread_id", "author_id", "occurred", "url", "message"],
     disconnect_slack: ["workspace_id", "channel_id", "control_id"],
     reserve_ingestion: ["project_key", "job_key"],
+    ready_ingestion_projects: [],
     claim_ingestion: ["job_key"],
     finish_ingestion: ["job_key", "findings", "failed"],
     link_task_dependency: ["task_key", "prerequisite"],
@@ -91,7 +92,7 @@ async function query(tx: Transaction, request: IncomingMessage, path: URL) {
     const keys = intelligenceRpc[rpc]
     const args = keys.map((key) => key === "findings" ? JSON.stringify(input[key]) : input[key])
     const call = `${identifier(rpc)}(${keys.map((_, index) => `$${index + 1}`).join(",")})`
-    if (rpc === "claim_ingestion" || rpc === "workspace_members") return (await tx.query(`select * from ${call}`, args)).rows
+    if (rpc === "claim_ingestion" || rpc === "workspace_members" || rpc === "ready_ingestion_projects") return (await tx.query(`select * from ${call}`, args)).rows
     return (await tx.query<{ value: boolean | string | null }>(`select ${call} as value`, args)).rows[0]?.value ?? null
   }
   const storagePrefix = "/storage/v1/object/structural-graphs/"

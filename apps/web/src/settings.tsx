@@ -89,12 +89,11 @@ export function IntegrationsPage() {
 }
 
 function ProjectIntegrations() {
-  const { api, org, project, members } = useWorkspace()
+  const { api, org, project } = useWorkspace()
   const organizationId = org?.organization.id
   const scope = { organizationId, projectId: project?.id }
   const manager = Boolean(org && org.role !== "member")
   const repos = useQuery({ queryKey: ["repositories", scope], queryFn: () => api.mcp<Page<Repository>>("list_github_repositories", scope), enabled: Boolean(project) })
-  const slack = useQuery({ queryKey: ["slack", organizationId], queryFn: () => api.get<Slack>(`/slack/status/${organizationId}`), enabled: Boolean(org) })
   const action = useAction()
   const setup = useQuery({
     queryKey: ["github-setup", scope],
@@ -208,15 +207,40 @@ function ProjectIntegrations() {
           {!manager && !repos.data?.items.length && <Empty>No repositories connected to this project.</Empty>}
         </>}
       </Section></div>
-      <Section title={<Named logo={<SlackMark />}>Slack</Named>}>
+      <SlackSetup />
+    </div>
+  </>
+}
+
+function SlackSetup() {
+  const { api, org, project, members } = useWorkspace()
+  const organizationId = org?.organization.id
+  const scope = { organizationId, projectId: project?.id }
+  const manager = Boolean(org && org.role !== "member")
+  const [parameters] = useSearchParams()
+  const outcome = parameters.get("slack")
+  const action = useAction()
+  const slack = useQuery({
+    queryKey: ["slack", organizationId],
+    queryFn: () => api.get<Slack>(`/slack/status/${organizationId}`),
+    enabled: Boolean(org),
+  })
+  return (
+      <div id="slack"><Section title={<Named logo={<SlackMark />}>Slack</Named>}>
+        {outcome === "connected" && slack.data?.connected && <p className="notice" role="status">Slack workspace authorized. Choose a project and connect its first channel.</p>}
+        {outcome === "cancelled" && <p className="notice" role="status">Slack authorization canceled. You can try again below.</p>}
+        {outcome === "failed" && <ErrorNote error={new Error("Slack authorization failed or expired. Start again from this workspace.")} />}
+        <ErrorNote error={action.error} />
         <QueryState query={slack}>{slack.data?.connected ? <>
           <p><Badge value="connected" /> <Named logo={<SlackMark size={14} />}>{slack.data.workspace}</Named></p>
           {slack.data.channels.filter(({ project_id }) => project_id === project?.id).map(({ channel }) => <div className="simple-row" key={channel}><code>{channel}</code>
             {manager && <Button variant="ghost" disabled={action.isPending} onClick={() => action.mutate(() => api.post("/slack/disconnect", { ...scope, channel }))}>Disconnect</Button>}</div>)}
+          {manager && !project && <Empty>Choose a project to connect a channel. <Link className="text-link" to="/projects">Open projects</Link></Empty>}
+          {manager && project && <h3>Connect a channel to {project.name}</h3>}
           {manager && project && <Form submit={(form) => api.post("/slack/connect", { ...scope, channel: value(form, "channel") })}>
-            <p>Invite the bot to an internal public channel, then enter its channel ID.</p>
+            <p>In Slack, add the Klados app to an internal public channel. Open the channel details and copy its channel ID.</p>
             <Field label="Public channel ID"><input name="channel" pattern="C[A-Z0-9]{2,31}" placeholder="C…" required /></Field>
-            <Button type="submit">Map channel to project</Button>
+            <Button type="submit">Connect channel</Button>
           </Form>}
           {manager && <details><summary>Slack identity mapping</summary><Form submit={(form) => api.post("/slack/map-user", { organizationId, slackUserId: value(form, "slackId"), userId: value(form, "employee") })}>
             <Field label="Slack user ID"><input name="slackId" required /></Field>
@@ -224,16 +248,15 @@ function ProjectIntegrations() {
               {members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</select></Field>
             <Button type="submit" variant="outline">Map identity</Button>
           </Form></details>}
-          {manager && <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(() => api.post("/slack/revoke", { organizationId }))}>Revoke Slack access</Button>}
-        </> : <><Empty>No Slack workspace connected.</Empty>{manager && <Button disabled={action.isPending} onClick={() => action.mutate(async () => {
+          {manager && <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(() => api.post("/slack/revoke", { organizationId }))}>Revoke workspace access</Button>}
+        </> : <><Empty>Authorize Slack to connect selected public channels to Klados projects.</Empty>{manager && <Button disabled={action.isPending} onClick={() => action.mutate(async () => {
           const { url } = await api.post<{ url: string }>("/slack/authorize", { organizationId })
           const target = new URL(url)
           if (target.origin !== "https://slack.com") throw new Error("Unexpected Slack sign-in URL.")
           location.assign(target)
-        })}><Named logo={<SlackMark size={15} />}>Connect Slack workspace</Named></Button>}</>}</QueryState>
-      </Section>
-    </div>
-  </>
+        })}><Named logo={<SlackMark size={15} />}>Authorize in Slack</Named></Button>}</>}</QueryState>
+      </Section></div>
+  )
 }
 
 export function McpSetup() {

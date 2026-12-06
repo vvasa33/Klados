@@ -33,7 +33,7 @@
         {
           "type": "viewSwitch",
           "items": ["Shadow", "Forest"],
-          "note": "Plain labels. No outline, no fill, no Open text."
+          "note": "Shadow has a person icon. Forest has a node-graph icon. No outline, no fill, no Open text."
         },
         { "type": "heading", "text": "Tasks" },
         {
@@ -69,10 +69,10 @@
         {
           "type": "integrations",
           "heading": "Integrations",
-          "note": "Clickable rows under the tasks. Each row is an MCP.",
+          "note": "Clickable rows under the tasks. Each row has a leading icon and no kind label.",
           "items": [
-            { "name": "Klados", "kind": "MCP", "opens": "setup-health" },
-            { "name": "GitHub", "kind": "MCP" }
+            { "name": "Klados", "icon": "branch", "opens": "setup-health" },
+            { "name": "GitHub", "icon": "github" }
           ]
         },
         {
@@ -120,9 +120,26 @@
         "alsoOpen": { "name": "SessionStore", "scope": "sessions" }
       }
     },
+    "task": {
+      "frame": { "id": "50:565", "name": "Desktop, task", "image": "screens/desktop-task.png" },
+      "sidebarSelection": "Session checks has a light outline. The other tasks stay quiet.",
+      "title": "Session checks",
+      "status": "Waiting",
+      "people": ["Edward Marine", "Priya Raman"],
+      "branch": "feat/session-checks",
+      "agent": "Harbor",
+      "agentState": "Waiting on approval",
+      "scope": "auth-gateway, sessions",
+      "change": "Point session checks in auth-gateway at the sessions service.",
+      "fromTheThread": "Point the session check in auth-gateway at sessions. Leave the public route alone.",
+      "touches": [
+        { "name": "TokenVerifier", "scope": "auth-gateway" },
+        { "name": "SessionStore", "scope": "sessions" }
+      ]
+    },
     "kladosMcp": {
       "frame": { "id": "39:522", "name": "Desktop, Klados MCP", "image": "screens/desktop-klados-mcp.png" },
-      "sidebarSelection": "Klados MCP row is filled. Organization and Project stay SenseGuard and auth-gateway.",
+      "sidebarSelection": "Klados row is filled. Organization and Project stay SenseGuard and auth-gateway.",
       "title": "Klados MCP",
       "subtitle": "Setup and health",
       "status": "Healthy",

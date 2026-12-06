@@ -23,17 +23,25 @@ export function apiClient(token: string) {
         ...(path === "/mcp" && { Accept: "application/json, text/event-stream" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(25000),
+      redirect: "error",
+    }).catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === "TimeoutError") {
+        throw new ApiError(0, "The request timed out. Refresh to check whether the change went through.")
+      }
+      throw new ApiError(0, "Could not reach Klados. Check your connection and try again.")
     })
     const value = response.status === 204 ? null : await response.json().catch(() => null)
     if (!response.ok) {
       const message = Array.isArray(value?.message) ? value.message.join(" ") : value?.message
       throw new ApiError(response.status, message || (response.status === 401 ? "Your session expired. Sign in again." : `Request failed (${response.status}).`))
     }
+    if (value === null && response.status !== 204) throw new ApiError(response.status, "Klados returned an unexpected response. Try reloading.")
     return value as T
   }
   return {
     get: <T>(path: string) => request<T>(path),
     post: <T>(path: string, body: unknown) => request<T>(path, "POST", body),
+    remove: (path: string) => request<null>(path, "DELETE"),
     patch: <T>(path: string, body: unknown) => request<T>(path, "PATCH", body),
     async mcp<T>(name: string, args: unknown) {
       const value = await request<{ result?: { structuredContent?: { data?: T; error?: { message: string | string[] } }; content?: { text: string }[] }; error?: { message: string } }>(

@@ -3,13 +3,13 @@ import { ArrowRight, Cable, Check, Copy, GitBranch, Github, Users } from "lucide
 import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { apiUrl, supabase } from "./api"
-import type { Page, Repository, Slack } from "./types"
+import type { Page, Project, Repository, Slack } from "./types"
 import { Badge, Button, Empty, ErrorNote, Field, Form, Heading, QueryState, Section, useAction, value } from "./ui"
 import { memberName, useWorkspace } from "./workspace"
 
-function workspaceFields() {
-  return <><Field label="Name"><input name="name" maxLength={120} required /></Field>
-    <Field label="URL slug"><input name="slug" maxLength={80} pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="team-platform" required /></Field></>
+function workspaceFields(project?: Project) {
+  return <><Field label="Name"><input name="name" defaultValue={project?.name} maxLength={120} required /></Field>
+    <Field label="URL slug"><input name="slug" defaultValue={project?.slug} maxLength={80} pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="team-platform" required /></Field></>
 }
 const workspaceInput = (data: FormData) => ({ name: value(data, "name"), slug: value(data, "slug") })
 
@@ -22,10 +22,10 @@ export function ProjectsPage() {
   return <><Heading title="Projects & people" description="Set up project boundaries and invite employees to your organization." />
     <div className="detail-grid"><div className="stack">
       {org && <Section title="Projects">
-        {projects.length ? projects.map(({ id, name, slug }) => <div className="simple-row" key={id}>
-          <div><strong>{name}</strong><small>{slug}</small></div><div className="project-links"><Button variant="outline" asChild><Link to="/tasks" onClick={() => selectProject(id)}>Open queue</Link></Button>
-            {org.role !== "member" && <Button variant="ghost" asChild><Link to="/integrations#github" onClick={() => selectProject(id)}><Github size={15} /> GitHub setup</Link></Button>}</div>
-        </div>) : <Empty>Create the first project to connect integrations and track work.</Empty>}
+        {projects.length ? projects.map((project) => <div key={project.id}><div className="simple-row">
+          <div><strong>{project.name}</strong><small>{project.slug}</small></div><div className="project-links"><Button variant="outline" asChild><Link to="/tasks" onClick={() => selectProject(project.id)}>Open queue</Link></Button>
+            {org.role !== "member" && <Button variant="ghost" asChild><Link to="/integrations#github" onClick={() => selectProject(project.id)}><Github size={15} /> GitHub setup</Link></Button>}</div>
+        </div>{org.role !== "member" && <ProjectManagement project={project} />}</div>) : <Empty>Create the first project to connect integrations and track work.</Empty>}
         {org.role !== "member" && <Form submit={(form) => api.post(`${orgPath}/projects`, workspaceInput(form))} onDone={(data) => selectProject((data as { id: string }).id)}>
           {workspaceFields()}<Button type="submit">Create project</Button>
         </Form>}
@@ -61,6 +61,27 @@ export function ProjectsPage() {
   </>
 }
 
+function ProjectManagement({ project }: { project: Project }) {
+  const { api } = useWorkspace()
+  const remove = useAction()
+  const [confirm, setConfirm] = useState(false)
+  const path = `/organizations/${project.organization_id}/projects/${project.id}`
+  return <details className="project-management">
+    <summary>Manage {project.name}</summary>
+    <Form key={project.slug + ":" + project.name} submit={(form) => api.patch(path, workspaceInput(form))}>
+      {workspaceFields(project)}<Button type="submit">Save project</Button>
+    </Form>
+    {confirm ? <div className="notice danger">
+      <div><p>Delete <strong>{project.name}</strong>? Only projects without linked data can be deleted.</p>
+        <div className="actions">
+          <Button variant="outline" disabled={remove.isPending} onClick={() => remove.mutate(() => api.remove(path))}>Confirm deletion</Button>
+          <Button variant="ghost" disabled={remove.isPending} onClick={() => { setConfirm(false); remove.reset() }}>Cancel</Button>
+        </div><ErrorNote error={remove.error} />
+      </div>
+    </div> : <Button variant="ghost" onClick={() => setConfirm(true)}>Delete project…</Button>}
+  </details>
+}
+
 export function IntegrationsPage() {
   const { org, project } = useWorkspace()
   return <ProjectIntegrations key={`${org?.organization.id}:${project?.id}`} />
@@ -91,7 +112,7 @@ function ProjectIntegrations() {
   const visible = available.filter(({ full_name }) => full_name.toLowerCase().includes(search.trim().toLowerCase()))
   async function discover(installationId: number, pageNumber: number) {
     const result = await api.post<{ repositories: { id: number; full_name: string }[] }>("/github/available", { ...scope, installationId, page: pageNumber })
-    setInstallation(installationId); setAvailable(result.repositories); setPage(pageNumber)
+    setInstallation(installationId); setAvailable(result.repositories); setPage(pageNumber); setSearch(""); setInstallError(null)
   }
   useEffect(() => {
     if (!organizationId || !scope.projectId || !parameters.has("setup_action")) return

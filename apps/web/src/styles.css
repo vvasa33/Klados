@@ -187,3 +187,8 @@ section .rows > .simple-row { padding-inline: 0; }
 .github-setup > .button + .button { margin-inline-start: 6px; }
 .github-repositories { margin-top: 8px; }
 .github-repositories li { min-height: 48px; }
+
+.project-management { padding: 5px 0 10px; border-bottom: 1px solid var(--line); }
+.project-management summary { color: var(--accent); }
+
+.panel.project-management { padding: 12px 16px; }

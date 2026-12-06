@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, ParseUUIDPipe, Patch, Post, UseGuards } from "@nestjs/common"
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, UseGuards } from "@nestjs/common"
 import { z } from "zod"
 import { checkData } from "./data-errors"
 import { id, parse, text } from "./validation"
@@ -48,6 +48,19 @@ export class TenancyController {
     const { data, error } = await principal.db.rpc("create_workspace_project", { org, project_name: name, project_slug: slug })
     checkData(error)
     return { id: data }
+  }
+
+  @Patch("organizations/:id/projects/:projectId")
+  updateProject(@Caller() principal: Principal, @Param("id", ParseUUIDPipe) organizationId: string,
+    @Param("projectId", ParseUUIDPipe) projectId: string, @Body() body: unknown) {
+    return this.projects.update(principal, organizationId, projectId, parse(workspace, body))
+  }
+
+  @Delete("organizations/:id/projects/:projectId")
+  @HttpCode(204)
+  removeProject(@Caller() principal: Principal, @Param("id", ParseUUIDPipe) organizationId: string,
+    @Param("projectId", ParseUUIDPipe) projectId: string) {
+    return this.projects.remove(principal, organizationId, projectId)
   }
 
   @Get("organizations/:id/members")

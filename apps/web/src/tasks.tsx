@@ -100,6 +100,19 @@ export function TaskDetail() {
       <Heading title={data.title} description={`Updated ${date(data.updated_at)}`}><Badge value={data.status} /></Heading>
       <div className="detail-grid"><div className="stack">
         <Section title="Objective"><div className="body-copy">{data.description}</div><h3>Acceptance criteria</h3><p className="body-copy">{data.acceptance_criteria}</p></Section>
+        {data.status === "proposed" && (owner || manager) && <details className="panel project-management">
+          <summary>Edit proposal</summary>
+          <Form submit={(form) => api.patch(`/tasks/${taskId}`, {
+            title: value(form, "title"), description: value(form, "description"),
+            acceptanceCriteria: value(form, "criteria"), priority: value(form, "priority"),
+          })}>
+            <Field label="Title"><input name="title" defaultValue={data.title} maxLength={200} required /></Field>
+            <Field label="Objective"><textarea name="description" defaultValue={data.description} required /></Field>
+            <Field label="Acceptance criteria"><textarea name="criteria" defaultValue={data.acceptance_criteria} required /></Field>
+            <Field label="Priority"><select name="priority" defaultValue={data.priority}>{["low", "medium", "high", "urgent"].map((item) => <option key={item}>{item}</option>)}</select></Field>
+            <Button type="submit">Save proposal</Button>
+          </Form>
+        </details>}
         {data.result && <Section title="Submitted result"><p className="body-copy">{data.result}</p>
           {details?.recommendation?.result_by && <small>Submitted by {memberName(members, details.recommendation.result_by)}</small>}</Section>}
         <Section title="Supporting context"><QueryState query={brief}>

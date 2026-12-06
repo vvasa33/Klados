@@ -1,0 +1,212 @@
+{
+  "source": {
+    "figmaFileKey": "qXzUGjwYji0zTtRmzEkCcu",
+    "figmaUrl": "https://www.figma.com/design/qXzUGjwYji0zTtRmzEkCcu/Klados",
+    "desktopFrame": { "id": "11:139", "name": "Desktop, home", "image": "screens/desktop-home.png" }
+  },
+  "implementIn": "apps/web",
+  "stack": "Next.js, React, Tailwind CSS",
+  "rules": [
+    "Desktop and mobile are different visual systems. Desktop is the dark Fira Sans workspace. Mobile uses the Material 3 Design Kit.",
+    "Treat screenshots as the visual ground truth and this file as the copy, structure, and behavior.",
+    "Task cards do not show Approve or Reject.",
+    "A human message is right aligned. An agent message is left aligned and has no bubble on desktop.",
+    "The signed-in person is Edward Marine. His mark is an orange circle with E."
+  ],
+  "desktop": {
+    "layout": "Three panes on a flat dark canvas: a home column, Teddy's Shadow, and SenseGuard's Forest. Shadow and Forest are open together.",
+    "home": {
+      "width": 340,
+      "sections": [
+        { "type": "title", "text": "Klados" },
+        { "type": "divider" },
+        {
+          "type": "viewSwitch",
+          "items": ["Shadow", "Forest"],
+          "note": "Plain labels. No outline, no fill, no Open text."
+        },
+        { "type": "heading", "text": "Tasks" },
+        {
+          "type": "taskList",
+          "card": "Grey background. Feature and status on the first line. People with initial icons on the second line. Branch with a GitHub mark on the third line.",
+          "items": [
+            {
+              "feature": "Session checks",
+              "status": "Waiting",
+              "people": ["Edward Marine", "Priya Raman"],
+              "branch": "feat/session-checks"
+            },
+            {
+              "feature": "Gateway timeout",
+              "status": "Waiting",
+              "people": ["Priya Raman", "Jonah Ellison"],
+              "branch": "feat/gateway-timeout"
+            },
+            {
+              "feature": "Search alias rebuild",
+              "status": "Running",
+              "people": ["Jonah Ellison"],
+              "branch": "feat/search-alias"
+            },
+            {
+              "feature": "Invoice webhook retry",
+              "status": "Rejected",
+              "people": ["Edward Marine"],
+              "branch": "feat/invoice-retry"
+            }
+          ]
+        },
+        {
+          "type": "account",
+          "name": "Edward Marine",
+          "avatar": "E",
+          "trailing": "gear icon, labeled Settings"
+        }
+      ]
+    },
+    "shadow": {
+      "title": "Teddy’s Shadow",
+      "role": "Your agent",
+      "messages": [
+        {
+          "from": "Edward Marine",
+          "align": "right",
+          "bubble": true,
+          "body": "Point the session check in auth-gateway at sessions. Leave the public route alone.",
+          "avatarBelow": "E"
+        },
+        {
+          "from": "Shadow",
+          "align": "left",
+          "bubble": false,
+          "body": "Harbor and Splice each drafted a change. Both are waiting on you."
+        }
+      ],
+      "composer": {
+        "outsideLeft": "plus button, add apps",
+        "insideLeft": "slash button, commands",
+        "placeholder": " Type here...",
+        "send": "up arrow on a light square"
+      }
+    },
+    "forest": {
+      "title": "SenseGuard's Forest",
+      "meta": "4 repositories",
+      "mapNodes": ["sessions", "auth-gateway", "billing", "search-index"],
+      "highlighted": ["sessions", "auth-gateway"],
+      "inspector": {
+        "title": "TokenVerifier",
+        "scope": "auth-gateway",
+        "body": "Checks the bearer token, then hands the request to sessions.",
+        "alsoOpen": { "name": "SessionStore", "scope": "sessions" }
+      }
+    }
+  },
+  "mobile": {
+    "system": "Material 3 Design Kit",
+    "size": { "width": 412, "height": 892 },
+    "chrome": {
+      "top": "Small flat app bar. Title only. No back button and no trailing action.",
+      "bottom": "Navigation bar with Shadow, Agents, Tasks, and Forest. The current destination is selected."
+    },
+    "screens": [
+      {
+        "id": "30:639",
+        "name": "Mobile, Chat",
+        "image": "screens/mobile-chat.png",
+        "title": "Shadow",
+        "selectedNav": "Shadow",
+        "messages": [
+          {
+            "from": "Priya Raman",
+            "align": "right",
+            "body": "Point the session check at sessions.",
+            "avatarBelow": "P"
+          },
+          {
+            "from": "Edward Marine",
+            "align": "right",
+            "body": "Draft that against auth-gateway and sessions.",
+            "avatarBelow": "E"
+          },
+          {
+            "from": "Harbor",
+            "align": "left",
+            "leadingIcon": "chat",
+            "body": "Point session checks at the sessions service."
+          },
+          {
+            "from": "Splice",
+            "align": "left",
+            "leadingIcon": "chat",
+            "body": "Match the gateway client timeout to sessions."
+          }
+        ],
+        "composer": "Filled text field. Leading add icon, placeholder Message, trailing send icon."
+      },
+      {
+        "id": "30:847",
+        "name": "Mobile, Agents",
+        "image": "screens/mobile-agents.png",
+        "title": "Agents",
+        "selectedNav": "Agents",
+        "rows": [
+          { "name": "Harbor", "initial": "H", "scope": "auth-gateway, sessions", "status": "Waiting" },
+          { "name": "Splice", "initial": "S", "scope": "auth-gateway", "status": "Waiting" },
+          { "name": "Indexer", "initial": "I", "scope": "search-index", "status": "Running" },
+          { "name": "Ledger", "initial": "L", "scope": "billing", "status": "Idle" }
+        ]
+      },
+      {
+        "id": "30:1010",
+        "name": "Mobile, Tasks",
+        "image": "screens/mobile-tasks.png",
+        "title": "Tasks",
+        "selectedNav": "Tasks",
+        "rows": [
+          {
+            "feature": "Session checks",
+            "status": "Waiting",
+            "branch": "feat/session-checks",
+            "people": ["Edward Marine", "Priya Raman"]
+          },
+          {
+            "feature": "Gateway timeout",
+            "status": "Waiting",
+            "branch": "feat/gateway-timeout",
+            "people": ["Priya Raman", "Jonah Ellison"]
+          },
+          {
+            "feature": "Search alias rebuild",
+            "status": "Running",
+            "branch": "feat/search-alias",
+            "people": ["Jonah Ellison"]
+          },
+          {
+            "feature": "Invoice webhook retry",
+            "status": "Rejected",
+            "branch": "feat/invoice-retry",
+            "people": ["Edward Marine"]
+          }
+        ]
+      },
+      {
+        "id": "30:1200",
+        "name": "Mobile, Forest",
+        "image": "screens/mobile-forest.png",
+        "title": "SenseGuard's Forest",
+        "selectedNav": "Forest",
+        "chips": [
+          { "label": "Graphs", "selected": true },
+          { "label": "Wiki", "selected": false },
+          { "label": "Repos", "selected": false }
+        ],
+        "repositories": ["sessions", "auth-gateway", "billing", "search-index"],
+        "inspector": {
+          "title": "TokenVerifier",
+          "body": "Checks the bearer token, then hands the request to sessions."
+        }
+      }
+    ]
+  }
+}

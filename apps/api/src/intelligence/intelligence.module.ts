@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Headers, HttpCode, Inject, Module, Param, Post, Query, Redirect, Req, UseGuards, type RawBodyRequest } from "@nestjs/common"
+import { timingSafeEqual } from "node:crypto"
+import { Body, Controller, Get, Headers, HttpCode, Inject, Module, Param, Post, Query, Redirect, Req, UnauthorizedException, UseGuards, type RawBodyRequest } from "@nestjs/common"
 import type { Request } from "express"
 import { webOrigins } from "../auth/web-origins"
 import { AuthGuard, type AuthenticatedRequest } from "../auth/auth.guard"
@@ -75,6 +76,17 @@ class IntelligenceCallbacks {
   event(@Req() req: RawBodyRequest<Request>, @Headers("x-slack-request-timestamp") timestamp: string | undefined,
     @Headers("x-slack-signature") signature: string | undefined) {
     return this.slack.event(req.rawBody, timestamp, signature, req.body)
+  }
+
+  @Post("internal/intelligence/drain")
+  @HttpCode(200)
+  drain(@Headers("authorization") auth: string | undefined) {
+    const expected = Buffer.from(process.env.INGESTION_CRON_SECRET ?? "")
+    const received = Buffer.from(bearer(auth) ?? "")
+    if (expected.length < 32 || expected.length !== received.length || !timingSafeEqual(expected, received)) {
+      throw new UnauthorizedException("Invalid scheduler credential")
+    }
+    return this.intelligence.drain()
   }
 
   @Post("internal/intelligence/:id/claim")

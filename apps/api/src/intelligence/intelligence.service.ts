@@ -39,6 +39,16 @@ export class IntelligenceService {
     } else await work()
   }
 
+  async drain() {
+    const { data, error } = await this.runtime.database().rpc("ready_ingestion_projects")
+    checkData(error)
+    const projects = z.array(z.object({ project_id: z.uuid() })).max(8).parse(data)
+    const outcomes = await Promise.allSettled(projects.map(({ project_id }) => this.dispatch(project_id)))
+    const failed = outcomes.filter(({ status }) => status === "rejected").length
+    if (failed) console.error("Scheduled intelligence dispatch failed for %d project(s)", failed)
+    return { eligible: projects.length, failed }
+  }
+
   async dispatch(projectId: string) {
     const db = this.runtime.database()
     const provider = this.runtime.provider(this.runtime.currentProvider())

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto"
 import { ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common"
 import { z } from "zod"
 import type { Principal } from "../auth/auth.guard"
+import { webOrigins } from "../auth/web-origins"
 import { checkData, isManager } from "../data-errors"
 import { EXECUTION_RUNTIME, type ExecutionRuntime } from "../execution/execution.service"
 import { setting } from "../github/github.client"
@@ -44,13 +45,64 @@ export class SlackService {
     const organizationId = parse(id, input)
     await this.organizations.requireMembership(principal, organizationId)
     const db = this.runtime.database()
-    const installation = await db.from("slack_installations").select("workspace,bot_token")
+    const installation = await db.from("slack_installations").select("workspace,bot_token,task_notifications")
       .eq("organization_id", organizationId).maybeSingle()
     checkData(installation.error)
     const channels = await db.from("slack_channels").select("channel,project_id,active")
       .eq("organization_id", organizationId).eq("active", true).order("channel").limit(100)
     checkData(channels.error)
-    return { workspace: installation.data?.workspace ?? null, connected: Boolean(installation.data?.bot_token), channels: channels.data ?? [] }
+    return { workspace: installation.data?.workspace ?? null, taskNotifications: Boolean(installation.data?.task_notifications), connected: Boolean(installation.data?.bot_token), channels: channels.data ?? [] }
+  }
+
+  async configureNotifications(principal: Principal, input: unknown) {
+    const { organizationId, enabled } = parse(orgInput.extend({ enabled: z.boolean() }), input)
+    await this.manager(principal, organizationId)
+    const { data, error } = await this.runtime.database().from("slack_installations")
+      .update({ task_notifications: enabled }).eq("organization_id", organizationId)
+      .select("workspace").maybeSingle()
+    checkData(error)
+    if (!data) throw new NotFoundException("Connect a Slack workspace first")
+    return { enabled }
+  }
+
+  async deliverTaskNotifications() {
+    const db = this.runtime.database()
+    const pending = await db.from("slack_task_notifications")
+      .select("task_id,workspace,channel,thread_ts").eq("status", "pending").order("created_at").limit(4)
+    checkData(pending.error)
+    const origins = webOrigins()
+    const origin = origins.find((candidate) => candidate.startsWith("https://")) ?? origins[0]
+    for (const item of pending.data ?? []) {
+      const claim = await db.from("slack_task_notifications").update({ status: "sending" })
+        .eq("task_id", item.task_id).eq("status", "pending").select("task_id").maybeSingle()
+      checkData(claim.error)
+      if (!claim.data) continue
+
+      let status = "cancelled"
+      try {
+        const [installation, mapping, task] = await Promise.all([
+          db.from("slack_installations").select("organization_id,bot_token,task_notifications").eq("workspace", item.workspace).maybeSingle(),
+          db.from("slack_channels").select("organization_id,project_id").eq("workspace", item.workspace).eq("channel", item.channel).eq("active", true).maybeSingle(),
+          db.from("tasks").select("organization_id,project_id,status,title,description").eq("id", item.task_id).maybeSingle(),
+        ])
+        checkData(installation.error)
+        checkData(mapping.error)
+        checkData(task.error)
+        if (installation.data?.task_notifications && installation.data.bot_token && mapping.data && task.data?.status === "proposed" &&
+          task.data.project_id === mapping.data.project_id && task.data.organization_id === mapping.data.organization_id &&
+          installation.data.organization_id === mapping.data.organization_id) {
+          const link = new URL(`/tasks/${item.task_id}`, origin)
+          const text = `Proposed task: ${task.data.title}\n${task.data.description.slice(0, 280)}`
+          await this.slack.notifyTask(item.channel, item.thread_ts, text, link.href, unseal(installation.data.bot_token, item.workspace))
+          status = "sent"
+        }
+      } catch {
+        // An ambiguous post must never be sent twice.
+        status = "failed"
+      }
+      const saved = await db.from("slack_task_notifications").update({ status }).eq("task_id", item.task_id).eq("status", "sending")
+      checkData(saved.error)
+    }
   }
 
   async authorize(principal: Principal, input: unknown) {

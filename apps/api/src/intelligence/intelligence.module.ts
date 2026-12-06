@@ -20,6 +20,10 @@ class SlackManagement {
     return this.slack.status(req.principal, organizationId)
   }
 
+  @Post("task-notifications") notifications(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
+    return this.slack.configureNotifications(req.principal, body)
+  }
+
   @Post("authorize") authorize(@Req() req: AuthenticatedRequest, @Body() body: unknown) {
     return this.slack.authorize(req.principal, body)
   }
@@ -80,12 +84,13 @@ class IntelligenceCallbacks {
 
   @Post("internal/intelligence/drain")
   @HttpCode(200)
-  drain(@Headers("authorization") auth: string | undefined) {
+  async drain(@Headers("authorization") auth: string | undefined) {
     const expected = Buffer.from(process.env.INGESTION_CRON_SECRET ?? "")
     const received = Buffer.from(bearer(auth) ?? "")
     if (expected.length < 32 || expected.length !== received.length || !timingSafeEqual(expected, received)) {
       throw new UnauthorizedException("Invalid scheduler credential")
     }
+    await this.slack.deliverTaskNotifications()
     return this.intelligence.drain()
   }
 

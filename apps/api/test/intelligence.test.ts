@@ -19,6 +19,8 @@ test("Slack OAuth, signed channel events, bounded batch and evidence-linked prop
     SLACK_SIGNING_SECRET: secret, SLACK_APP_ID: "A123", SLACK_CLIENT_ID: "test-app",
     SLACK_REDIRECT_URI: app.url + "/slack/oauth/callback", SLACK_TOKEN_KEY: randomBytes(32).toString("base64"),
   })
+  const notifications: Array<{ channel: string; thread: string; text: string; reviewUrl: string }> = []
+  app.slack.notifyTask = async (channel, thread, text, reviewUrl) => { notifications.push({ channel, thread, text, reviewUrl }) }
   app.slack.exchange = async () => ({ team: { id: "T123" }, token_type: "bot", access_token: "test-token", bot_user_id: "U987" })
   app.slack.channel = async () => ({ channel: { is_channel: true, is_member: true } })
   const scope = { organizationId: fixtures.lab, projectId: fixtures.project }
@@ -51,6 +53,8 @@ test("Slack OAuth, signed channel events, bounded batch and evidence-linked prop
   assert.equal(await outcome(declined), "cancelled")
   assert.equal((await posts("/slack/connect", { ...scope, channel: "C123" }, "bob-token")).status, 403)
   await postOK("/slack/connect", { ...scope, channel: "C123" })
+  assert.equal((await posts("/slack/task-notifications", { organizationId: scope.organizationId, enabled: true }, "bob-token")).status, 403)
+  await postOK("/slack/task-notifications", { organizationId: scope.organizationId, enabled: true })
   await postOK("/slack/map-user", { organizationId: scope.organizationId, slackUserId: "U123", userId: fixtures.bob })
   const send = (eventId: string, event: object, options?: { stale?: boolean; invalid?: boolean }) => {
     const json = JSON.stringify({ type: "event_callback", api_app_id: "A123", team_id: "T123", event_id: eventId, event })
@@ -129,17 +133,23 @@ test("Slack OAuth, signed channel events, bounded batch and evidence-linked prop
   const sweep = (authorized: boolean) => fetch(app.url + "/internal/intelligence/drain", {
     method: "POST", headers: authorized ? { Authorization: "Bearer " + process.env.INGESTION_CRON_SECRET } : {},
   })
+  assert.equal(notifications.length, 0)
   assert.equal((await sweep(false)).status, 401)
   const beforeReady = await sweep(true)
   assert.equal(beforeReady.status, 200, await beforeReady.clone().text())
   assert.deepEqual(await beforeReady.json(), { eligible: 0, failed: 0 })
   assert.equal(launches.length, 1)
+  assert.equal(notifications.length, 1)
+  assert.equal(notifications[0]?.channel, "C123")
+  assert.equal(notifications[0]?.thread, message.ts)
+  assert.match(notifications[0]?.reviewUrl ?? "", /https:\/\/dashboard\.example\.com\/tasks\/[0-9a-f-]{36}/)
   await app.asUser(fixtures.alice, async (tx) => {
     await tx.exec("reset role")
     await tx.exec("update public.ingestion_events set available_at = now() where external_id = 'EvQueued'")
   })
   assert.deepEqual(await (await sweep(true)).json(), { eligible: 1, failed: 0 })
   assert.equal(launches.length, 2)
+  assert.equal(notifications.length, 1)
   const retry = launches[1]!
   const recovered = await fetch(app.url + "/internal/intelligence/" + retry.runId + "/claim", {
     method: "POST", headers: { Authorization: "Bearer " + retry.credential },

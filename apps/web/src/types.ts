@@ -35,4 +35,4 @@ export type Run = { id: string; agent_id: string; task_id: string | null; status
   usage?: { inputTokens: number; outputTokens: number } | null }
 export type Repository = { id: string; repository: string; repository_id: number; default_branch: string;
   desired_revision: string | null; snapshot_revision: string | null; graph_error: string | null }
-export type Slack = { workspace: string | null; connected: boolean; channels: { channel: string; project_id: string }[] }
+export type Slack = { taskNotifications: boolean; workspace: string | null; connected: boolean; channels: { channel: string; project_id: string }[] }

@@ -384,3 +384,12 @@ Set `GITHUB_APP_SLUG` on the API and register `<frontend origin>/integrations` a
 - Applied migrations `00600`, `00700`, `00900`, and `01000` to the linked production Supabase project. Updated the auth site URL and redirect allowlist and verified API CORS for the production frontend origin.
 - All 38 local tests, builds, type checks, and lint passed. Hosted checks passed for the public landing page, direct SPA routes, real browser sign-in and workspace rendering, membership and integration status reads, and tenant isolation. Two existing test employees completed a labeled production MCP smoke from finding and recommendation through approval, lease, result submission, and independent review.
 - Live GitHub installation, Slack ingestion, and Cloud Run execution are still pending production configuration and verification. The earlier Cloud Run setup trusts the preview subject and has a preview callback origin.
+
+## Slack bidirectional interaction
+
+- Implemented opt-in proposed-task notifications. An outbox row is inserted transactionally with the Slack-derived action task and its evidence link. The existing queue scheduler claims each notification atomically, checks the current channel mapping and installation before sending, and avoids retrying ambiguous deliveries. The dashboard toggle requires an organization manager. Passive ingestion is unchanged.
+- Local PostgreSQL/HTTP acceptance verified authorization, exact thread routing, a dashboard review link, post-persistence delivery, and duplicate suppression. Slack API sends were mocked. Full API regression passed 35 tests and frontend route tests passed.
+- Preview live acceptance requires an isolated database with the migration applied, a Slack development app granted `chat:write`, workspace reauthorization, a mapped internal public channel, and an authenticated scheduler call against the preview. Production is gated on hosted acceptance.
+- Mention answering, follow-up context, and mention-driven task recommendations remain open. The public-channel audience authorization model must be validated before retrieved project information is sent to Slack.
+
+- Protected Vercel API and frontend preview builds passed for `2b9770d` in PR #13. Hosted Slack acceptance was not run. The preview API lacks Slack credentials and scheduler configuration. Production was not changed.

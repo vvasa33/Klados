@@ -30,8 +30,20 @@ export class TasksController {
 
   @Post(":id/approve")
   @HttpCode(200)
-  approve(@Caller() principal: Principal, @Param("id") id: string) {
-    return this.tasks.transition(principal, id, "approve")
+  approve(@Caller() principal: Principal, @Param("id") id: string, @Body() body: unknown) {
+    return this.tasks.approve(principal, id, body)
+  }
+
+  @Post(":id/cancel")
+  @HttpCode(200)
+  cancel(@Caller() principal: Principal, @Param("id") id: string) {
+    return this.tasks.cancel(principal, id)
+  }
+
+  @Post(":id/relaunch")
+  @HttpCode(200)
+  relaunch(@Caller() principal: Principal, @Param("id") id: string) {
+    return this.tasks.relaunch(principal, id)
   }
 
   @Post(":id/dismiss")

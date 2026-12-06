@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
-import { activeRuns, query } from "./routes"
-import type { ContextRecord, Page, Run, Slack, Task } from "./types"
-import { Badge, Heading, QueryState } from "./ui"
+import { RunList } from "./agents"
+import { activeRuns, date, query } from "./routes"
+import { TaskRows } from "./tasks"
+import type { ContextRecord, Page, Repository, Run, Slack, Task } from "./types"
+import { Badge, Empty, Heading, QueryState, Section } from "./ui"
 import { useWorkspace } from "./workspace"
 
 export function Overview() {
@@ -11,7 +13,7 @@ export function Overview() {
   const scope = { organizationId, projectId: project?.id }
   const proposedPath = query("/tasks", { ...scope, status: "proposed", limit: 5 })
   const completedPath = query("/tasks", { ...scope, status: "completed", limit: 5 })
-  const contextPath = query("/context", { ...scope, limit: 2 })
+  const contextPath = query("/context", { ...scope, limit: 8 })
   const runPath = query("/agent-runs", { organizationId, limit: 20 })
   const proposals = useQuery({ queryKey: ["tasks", proposedPath], queryFn: () => api.get<Page<Task>>(proposedPath), enabled: Boolean(org) })
   const completed = useQuery({ queryKey: ["tasks", completedPath], queryFn: () => api.get<Page<Task>>(completedPath), enabled: Boolean(org) })
@@ -19,6 +21,7 @@ export function Overview() {
   const runs = useQuery({ queryKey: ["runs", runPath], queryFn: () => api.get<Page<Run>>(runPath), enabled: Boolean(org),
     refetchInterval: (state) => state.state.data?.items.some(({ status }) => activeRuns.includes(status)) ? 8000 : false })
   const slack = useQuery({ queryKey: ["slack", organizationId], queryFn: () => api.get<Slack>(`/slack/status/${organizationId}`), enabled: Boolean(org) })
+  const repositories = useQuery({ queryKey: ["repositories", scope], queryFn: () => api.mcp<Page<Repository>>("list_github_repositories", scope), enabled: Boolean(project) })
   const active = runs.data?.items.filter(({ status }) => activeRuns.includes(status)) ?? []
   function count<T>(data?: Page<T>) { return data ? `${data.items.length}${data.nextOffset == null ? "" : "+"}` : "—" }
   return <>
@@ -31,11 +34,28 @@ export function Overview() {
       <li><Link to="/tasks?status=completed">Recently completed <span>{count(completed.data)}</span></Link></li>
       <li><Link to="/integrations">Slack <QueryState query={slack}><span className={slack.data?.connected ? "tone-good" : "tone-muted"}>{slack.data?.connected ? "connected" : "not connected"}</span></QueryState></Link></li>
     </ul>
-    <QueryState query={proposals}>{proposals.data?.items[0] && <Link className="simple-row row-link" to={`/tasks/${proposals.data.items[0].id}`}>
-      <strong>{proposals.data.items[0].title}</strong><Badge value={proposals.data.items[0].status} />
-    </Link>}</QueryState>
-    <QueryState query={activity}>{activity.data?.items[0] && <Link className="simple-row row-link" to={`/context/${activity.data.items[0].id}`}>
-      <strong>{activity.data.items[0].title}</strong><span className="tone-muted">{activity.data.items[0].type}</span>
-    </Link>}</QueryState>
+    <div className="detail-grid"><div className="stack">
+      <Section title="Pending approvals" action={<Link className="text-link" to="/tasks?status=proposed">View queue</Link>}>
+        <QueryState query={proposals}><TaskRows items={proposals.data?.items ?? []} /></QueryState>
+      </Section>
+      <Section title="Completed work"><QueryState query={completed}><TaskRows items={completed.data?.items ?? []} /></QueryState></Section>
+      <Section title="Recent organizational activity" action={<Link className="text-link" to="/context">Explore context</Link>}>
+        <QueryState query={activity}>{activity.data?.items.length ? activity.data.items.map((record) => (
+          <Link key={record.id} to={`/context/${record.id}`} className="simple-row row-link">
+            <div><strong>{record.title}</strong><small>{date(record.created_at)}</small></div><Badge value={record.type} />
+          </Link>
+        )) : <Empty>No findings or decisions to review yet.</Empty>}</QueryState>
+      </Section>
+    </div><div className="stack">
+      <Section title="Active executions"><QueryState query={runs}><RunList runs={active} /></QueryState></Section>
+      <Section title="GitHub and Graphify" action={<Link to="/integrations" className="text-link">Manage</Link>}>
+        <div className="simple-row"><strong>Slack</strong><QueryState query={slack}><Badge value={slack.data?.connected ? "connected" : "disconnected"} /></QueryState></div>
+        {project && <QueryState query={repositories}>
+          {repositories.data?.items.length ? repositories.data.items.map((repo) => <div className="simple-row" key={repo.id}>
+            <span>{repo.repository}</span><Badge value={repo.graph_error ? "failed" : repo.snapshot_revision && repo.desired_revision === repo.snapshot_revision ? "current" : "pending"} />
+          </div>) : <div className="simple-row"><strong>GitHub</strong><Badge value="disconnected" /></div>}
+        </QueryState>}
+      </Section>
+    </div></div>
   </>
 }

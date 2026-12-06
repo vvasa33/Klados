@@ -66,7 +66,7 @@ const records: ContextRecord[] = [
   {
     id: "ctx-thread", title: "#auth thread", type: "finding", project_id: projectId, author_user_id: priya, created_at: "2026-12-03T15:00:00.000Z",
     content: "Sign-in fails when the session store is reached during key rotation.",
-    source: { intelligence: { evidence: [{ source: "slack", quote: "Rotation still calls the session store.", author: "Priya Raman", url: "https://senseguard.slack.com/archives/C0123AUTH" }] } },
+    source: { intelligence: { evidence: [{ quote: "Rotation still calls the session store.", author: "Priya Raman", url: "https://senseguard.slack.com/archives/C0123AUTH" }] } },
   },
   {
     id: "ctx-requirement", title: "Session check requirement", type: "requirement", project_id: projectId, author_user_id: jonah, created_at: "2026-12-01T15:00:00.000Z",

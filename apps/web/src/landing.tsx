@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom"
+import { Logo } from "./logo"
 import "./landing.css"
 
 const repository = "https://github.com/vvasa33/Klados"
@@ -12,7 +13,7 @@ export function Landing() {
   return <div className="landing" id="top">
     <a className="skip" href="#landing-main">Skip to content</a>
     <header className="landing-width landing-nav">
-      <a className="landing-brand" href="#top">Klados</a>
+      <a className="landing-brand" href="#top"><Logo /> Klados</a>
       <nav aria-label="Main navigation">
         <a href="#how-it-works">How it works</a>
         <a href={repository}>GitHub</a>
@@ -45,7 +46,7 @@ export function Landing() {
       </section>
     </main>
     <footer className="landing-width landing-footer">
-      <a className="landing-brand" href="#top">Klados</a>
+      <a className="landing-brand" href="#top"><Logo /> Klados</a>
       <a href={repository}>GitHub</a>
     </footer>
   </div>

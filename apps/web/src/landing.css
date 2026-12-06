@@ -7,6 +7,7 @@
 .landing-width { width: min(1040px, calc(100% - 64px)); margin-inline: auto; }
 .landing-nav, .landing-footer { min-height: 72px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .landing-brand, .landing-nav nav, .landing-nav nav a, .landing-footer a { color: #ededed; font-weight: 700; }
+.landing-brand { display: inline-flex; align-items: center; gap: 8px; }
 .landing-nav nav { display: flex; gap: 22px; }
 .landing-nav a, .landing-footer a { color: #adadad; font-weight: 400; }
 .landing-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(280px, .8fr); gap: 28px; align-items: start; padding-block: 48px; }

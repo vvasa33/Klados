@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Session } from "@supabase/supabase-js"
-import { GitBranch, Github, Settings, Sparkles } from "lucide-react"
+import { Bot, Database, Github, LayoutDashboard, Moon, PanelLeftClose, PanelLeftOpen, Settings, Sun } from "lucide-react"
 import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { apiClient, supabase, type Api } from "./api"
 import { previewClient, previewSession } from "./preview"
 import { query } from "./routes"
 import type { Member, Org, Page, Project, Task } from "./types"
+import { Logo } from "./logo"
 import { Button, ErrorNote, Field, Form, Loading, value } from "./ui"
 
 type Workspace = { api: Api; session: Session; org?: Org; project?: Project; projects: Project[]; members: Member[]; selectProject(id: string): void }
@@ -20,6 +21,12 @@ export const memberName = (members: Member[], id?: string | null) =>
   id ? members.find((item) => item.user_id === id)?.display_name || `Employee ${id.slice(0, 7)}` : "Unassigned"
 
 const localPreview = import.meta.env.DEV && !supabase
+function accountLabel(session: Session) {
+  const meta = session.user.user_metadata ?? {}
+  const candidates = [meta.display_name, meta.full_name, session.user.email?.split("@")[0]]
+  const name = candidates.find((value): value is string => typeof value === "string" && value.trim().length > 0)
+  return name?.trim() || "Account"
+}
 const tone = (status: string) => ["approved", "completed", "active", "connected", "current"].includes(status) ? "tone-good"
   : ["proposed", "in_review", "in_progress", "running", "queued", "launching"].includes(status) ? "tone-wait" : "tone-muted"
 
@@ -27,6 +34,8 @@ export function WorkspaceShell() {
   const cache = useQueryClient()
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [authError, setAuthError] = useState<unknown>(null)
+  const [collapsed, setCollapsed] = useState(localStorage.getItem("klados-nav") === "collapsed")
+  const [dark, setDark] = useState(document.documentElement.dataset.theme !== "light")
   const [selection, setSelection] = useState(() => ({ org: localStorage.getItem("klados-org"), project: localStorage.getItem("klados-project") }))
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -65,20 +74,36 @@ export function WorkspaceShell() {
   }
   const taskPath = query("/tasks", { organizationId: orgId, projectId: project?.id, limit: 4 })
   const railTasks = useQuery({ queryKey: ["tasks", taskPath, "rail"], queryFn: () => api.get<Page<Task>>(taskPath), enabled: Boolean(orgId) })
-  if (!supabase && !localPreview) return <main className="auth"><div className="auth-box"><div className="brand">Klados</div><ErrorNote error={new Error("Public Supabase configuration is missing or invalid.")} /></div></main>
+  function toggleTheme() {
+    const theme = dark ? "light" : "dark"
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem("klados-theme", theme)
+    setDark(!dark)
+  }
+  function toggleNavigation() {
+    localStorage.setItem("klados-nav", collapsed ? "open" : "collapsed")
+    setCollapsed(!collapsed)
+  }
+  if (!supabase && !localPreview) return <main className="auth"><div className="auth-box"><div className="brand"><Logo /> <span>Klados</span></div><ErrorNote error={new Error("Public Supabase configuration is missing or invalid.")} /></div></main>
   if (session === undefined) return <main className="auth"><Loading /><ErrorNote error={authError} /></main>
   if (!session) return <SignIn onLocal={localPreview ? () => setSession(previewSession) : undefined} />
   const workspace = { api, session, org, project, projects: projects.data ?? [], members: members.data ?? [], selectProject }
+  const setupPaths = ["/projects", "/join"]
   if (pathname === "/reset-password") return <context.Provider value={workspace}><Outlet /></context.Provider>
-  if (!org && !["/projects", "/join"].includes(pathname) && !organizations.isPending) return <context.Provider value={workspace}><EmptyOrganization /></context.Provider>
-  const meta = session.user.user_metadata as { display_name?: string; full_name?: string }
-  const person = meta.display_name || meta.full_name || session.user.email?.split("@")[0] || "Account"
+  if (!setupPaths.includes(pathname) && organizations.isError) return <context.Provider value={workspace}><OrganizationError error={organizations.error} pending={organizations.isFetching} onRetry={() => { void organizations.refetch() }} /></context.Provider>
+  if (!setupPaths.includes(pathname) && organizations.isSuccess && !organizations.data?.length) return <context.Provider value={workspace}><EmptyOrganization /></context.Provider>
+  const person = accountLabel(session)
   const initial = person.slice(0, 1).toUpperCase()
   return <context.Provider value={workspace}>
     <a className="skip" href="#main-content">Skip to content</a>
-    <div className="shell">
+    <div className={collapsed ? "shell collapsed" : "shell"}>
       <aside className="rail">
-        <Link to="/overview" className="brand">Klados</Link>
+        <div className="brand-row">
+          <Link to="/overview" className="brand" aria-label="Klados overview"><Logo /><span>Klados</span></Link>
+          <Button variant="ghost" className="icon-button" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={toggleNavigation}>
+            {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </Button>
+        </div>
         <div className="switchers">
           <Field label="Organization"><select value={orgId ?? ""} onChange={(event) => selectOrganization(event.target.value)}>
             {!orgId && <option value="">Select organization</option>}{organizations.data?.map(({ organization }) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
@@ -88,8 +113,9 @@ export function WorkspaceShell() {
           </select></Field>
         </div>
         <nav aria-label="Workspace">
-          <Link className="rail-link" to="/overview"><Sparkles size={16} /> Shadow</Link>
-          <NavLink className="rail-link" to="/context"><GitBranch size={16} /> Forest</NavLink>
+          <NavLink className="rail-link" to="/overview"><LayoutDashboard size={16} /><span>Overview</span></NavLink>
+          <NavLink className="rail-link" to="/context"><Database size={16} /><span>Context explorer</span></NavLink>
+          <NavLink className="rail-link" to="/agents"><Bot size={16} /><span>Agents & runs</span></NavLink>
         </nav>
         <Link className="rail-label" to="/tasks">Tasks</Link>
         <div className="rail-tasks">{railTasks.data?.items.map((task) => <Link className={pathname.endsWith(task.id) ? "task-card active" : "task-card"} to={`/tasks/${task.id}`} key={task.id}>
@@ -97,12 +123,13 @@ export function WorkspaceShell() {
           <small>{memberName(members.data ?? [], task.assigned_user_id)}</small>
         </Link>)}</div>
         <div className="rail-label">Integrations</div>
-        <NavLink className="rail-link" to="/mcp-setup">Klados</NavLink>
-        <NavLink className="rail-link" to="/integrations"><Github size={16} /> GitHub</NavLink>
+        <NavLink className="rail-link" to="/mcp-setup"><Logo size={16} /><span>Klados</span></NavLink>
+        <NavLink className="rail-link" to="/integrations"><Github size={16} /><span>GitHub</span></NavLink>
         <div className="rail-spacer" />
         <div className="account-row">
           <span className="who"><span className="avatar lg">{initial}</span>{person}</span>
           <span className="account-actions">
+            <Button variant="ghost" className="icon-button" aria-label={dark ? "Use light mode" : "Use dark mode"} onClick={toggleTheme}>{dark ? <Sun size={16} /> : <Moon size={16} />}</Button>
             <Link className="icon-button" to="/projects" aria-label="Projects and people"><Settings size={16} /></Link>
             <Button variant="ghost" onClick={() => { if (localPreview) { setSession(null); return }; void supabase?.auth.signOut().then(({ error }) => setAuthError(error)) }}>Sign out</Button>
           </span>
@@ -117,9 +144,18 @@ export function WorkspaceShell() {
   </context.Provider>
 }
 
+function OrganizationError({ error, pending, onRetry }: { error: unknown; pending: boolean; onRetry: () => void }) {
+  return <main className="auth"><div className="auth-box">
+    <div className="brand"><Logo /> <span>Klados</span></div>
+    <h1>Could not load your workspace</h1>
+    <ErrorNote error={error} />
+    <Button disabled={pending} onClick={onRetry}>Try again</Button>
+  </div></main>
+}
+
 function EmptyOrganization() {
   return <main className="auth"><div className="auth-box">
-    <div className="brand">Klados</div>
+    <div className="brand"><Logo /> <span>Klados</span></div>
     <h1>Set up your organization</h1>
     <p>Create an organization or use an invitation to join your team.</p>
     <Button asChild><Link to="/projects">Set up workspace</Link></Button>
@@ -130,7 +166,7 @@ function SignIn({ onLocal }: { onLocal?: () => void }) {
   const [mode, setMode] = useState<"login" | "signup" | "reset">("login")
   const [notice, setNotice] = useState("")
   return <main className="auth"><div className="auth-box">
-    <div className="brand">Klados</div>
+    <div className="brand"><Logo /> <span>Klados</span></div>
     <h1>{mode === "signup" ? "Create an account" : mode === "reset" ? "Reset your password" : "Sign in to Klados"}</h1>
     <p>Review work, share context, and coordinate agents with your team.</p>
     <Form submit={async (data) => {
@@ -170,7 +206,7 @@ export function Join() {
 
 export function ResetPassword() {
   const navigate = useNavigate()
-  return <main className="auth"><div className="auth-box"><div className="brand">Klados</div><Form submit={async (data) => {
+  return <main className="auth"><div className="auth-box"><div className="brand"><Logo /> <span>Klados</span></div><Form submit={async (data) => {
     const result = await supabase?.auth.updateUser({ password: String(data.get("password") ?? "") })
     if (result?.error) throw result.error
   }} onDone={() => { void navigate("/overview") }}>

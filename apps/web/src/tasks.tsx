@@ -10,10 +10,10 @@ import { LaunchForm, RunList } from "./agents"
 import { RelationshipView } from "./knowledge"
 
 export function TaskRows({ items }: { items: Task[] }) {
-  const { members } = useWorkspace()
+  const { members, projects } = useWorkspace()
   return items.length ? <div className="rows">{items.map((task) => <Link className="simple-row row-link" to={`/tasks/${task.id}`} key={task.id}>
-    <div><strong>{task.title}</strong><small>{memberName(members, task.assigned_user_id)}</small></div>
-    <Badge value={task.status} />
+    <div><strong>{task.title}</strong><small>{projects.find(({ id }) => id === task.project_id)?.name ?? "Project"} · {memberName(members, task.assigned_user_id)}</small></div>
+    <span className="row-meta"><Badge value={task.priority} /><Badge value={task.status} /><small className="numeric">{date(task.updated_at)}</small></span>
   </Link>)}</div> : <Empty>No tasks match these filters.</Empty>
 }
 

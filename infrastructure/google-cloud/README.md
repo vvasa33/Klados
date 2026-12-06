@@ -28,3 +28,11 @@ M4_AUTHORIZE_SMOKE=yes M4_API_URL="$PREVIEW_URL" M4_OPENAI_MODEL="$OPENAI_MODEL"
 ```
 
 The smoke uses an MCP client to publish and find a requirement, create an agent, submit the same launch twice, disconnect, and retrieve the result after reconnecting. It checks that B can find the runner-authored record and that its provenance identifies the run.
+
+## Production
+
+The existing Klados job targets the production Nest API at `https://klados.vercel.app`. Use `production.tfvars.json` with the existing Terraform state. The runner image is pinned by digest. Vercel federation trusts the production `klados` API identity. Preview deployments need a separately scoped runner and identity before they can launch workloads again.
+
+Configure the three GCP values from Terraform outputs on the production API project. Set `EXECUTION_PROVIDER=google-cloud` and store an independently generated `EXECUTION_SIGNING_SECRET` as a sensitive production variable. The runner reads the existing OpenAI secret from Google Secret Manager.
+
+For a billable production check, run the existing cloud smoke against the production API with the authorized test employees. Verify the resulting Cloud Run ID, bounded token usage, and finding retrieval by the second employee. For structural refresh, verify the connected repository's snapshot revision after a real default-branch push.

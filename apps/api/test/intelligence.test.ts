@@ -14,6 +14,7 @@ test("Slack OAuth, signed channel events, bounded batch and evidence-linked prop
   t.after(app.close)
   const secret = "test-slack-signing"
   Object.assign(process.env, {
+    WEB_ORIGIN: "http://localhost:3000,https://dashboard.example.com",
     SLACK_SIGNING_SECRET: secret, SLACK_APP_ID: "A123", SLACK_CLIENT_ID: "test-app",
     SLACK_REDIRECT_URI: app.url + "/slack/oauth/callback", SLACK_TOKEN_KEY: randomBytes(32).toString("base64"),
   })
@@ -36,6 +37,7 @@ test("Slack OAuth, signed channel events, bounded batch and evidence-linked prop
     const response = await fetch(url, { redirect: "manual" })
     assert.equal(response.status, 303)
     const target = new URL(response.headers.get("location")!)
+    assert.equal(target.origin, "https://dashboard.example.com")
     assert.equal(target.pathname, "/integrations")
     assert.equal(target.hash, "#slack")
     assert.equal(target.searchParams.has("code"), false)

@@ -5,14 +5,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom"
 import { date, query } from "./routes"
 import type { Brief, ContextRecord, Entity, GraphNode, GraphSnapshot, Page, Repository, Task } from "./types"
 import { Badge, Button, Empty, Field, Form, Heading, QueryState, Section, SourceLinks, value } from "./ui"
-import { GithubMark, Named, SlackMark } from "./logo"
 import { memberName, useWorkspace } from "./workspace"
-
-function SourceName({ type }: { type: string }) {
-  if (type === "GitHub") return <Named logo={<GithubMark size={12} />}>GitHub</Named>
-  if (type === "Slack") return <Named logo={<SlackMark size={12} />}>Slack</Named>
-  return type
-}
 
 function sourceType(item: ContextRecord) {
   if (item.source.github) return "GitHub"
@@ -47,7 +40,7 @@ export function ContextExplorer() {
       </div>
     </Form>
     <QueryState query={records}>{records.data?.items.length ? <div className="rows">{records.data.items.map((item) =>
-      <Link to={`/context/${item.id}`} className="simple-row row-link" key={item.id}><div><strong>{item.title}</strong><small className="task-note"><SourceName type={sourceType(item)} /> · {date(item.created_at)}</small></div><Badge value={item.type} /></Link>
+      <Link to={`/context/${item.id}`} className="simple-row row-link" key={item.id}><div><strong>{item.title}</strong><small>{sourceType(item)} · {date(item.created_at)}</small></div><Badge value={item.type} /></Link>
     )}</div> : <Empty>No context matches these filters.</Empty>}</QueryState></div>
     <div className="pagination">{offset > 0 && <Button variant="outline" onClick={() => setOffset(Math.max(0, offset - 20))}>Previous</Button>}
       {records.data?.nextOffset != null && <Button variant="outline" onClick={() => setOffset(records.data!.nextOffset!)}>Next</Button>}</div>

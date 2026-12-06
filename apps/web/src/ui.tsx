@@ -24,7 +24,7 @@ export function Heading({ title, description, children }: { title: string; descr
   return <header className="page-heading"><div><h1>{title}</h1>{description && <p>{description}</p>}</div>{children}</header>
 }
 export function Badge({ value }: { value: string }) { return <span className="badge" data-state={value}>{label(value)}</span> }
-export function Section({ title, action, children }: { title: ReactNode; action?: ReactNode; children: ReactNode }) {
+export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return <section className="panel"><div className="panel-title"><h2>{title}</h2>{action}</div>{children}</section>
 }
 export function Field({ label: name, children }: { label: string; children: ReactNode }) {

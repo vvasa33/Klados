@@ -1,20 +1,22 @@
 import { useQuery } from "@tanstack/react-query"
-import { ArrowLeft, CircleCheck, ListFilter, Play } from "lucide-react"
+import { ArrowLeft, ArrowRight, CircleCheck, ListFilter, Play } from "lucide-react"
 import { useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { date, label, query, taskStatuses } from "./routes"
 import type { Brief, Page, Task } from "./types"
 import { Badge, Button, Empty, ErrorNote, Field, Form, Heading, QueryState, Section, SourceLinks, useAction, value } from "./ui"
-import { memberName, TaskNote, useWorkspace } from "./workspace"
+import { memberName, useWorkspace } from "./workspace"
 import { LaunchForm, RunList } from "./agents"
 import { RelationshipView } from "./knowledge"
 
 export function TaskRows({ items }: { items: Task[] }) {
   const { members, projects } = useWorkspace()
-  return items.length ? <div className="rows">{items.map((task) => <Link className="simple-row row-link" to={`/tasks/${task.id}`} key={task.id}>
-    <div><strong>{task.title}</strong><TaskNote task={task} members={members} project={projects.find(({ id }) => id === task.project_id)?.name ?? "Project"} /></div>
-    <span className="row-meta"><Badge value={task.priority} /><Badge value={task.status} /><small className="numeric">{date(task.updated_at)}</small></span>
-  </Link>)}</div> : <Empty>No tasks match these filters.</Empty>
+  return items.length ? <div className="table-wrap"><table><thead><tr><th>Task</th><th>Status</th><th>Priority</th><th>Assignee</th><th>Updated</th></tr></thead>
+    <tbody>{items.map((task) => <tr key={task.id}>
+      <td><Link className="row-link" to={`/tasks/${task.id}`}>{task.title}</Link><small>{projects.find(({ id }) => id === task.project_id)?.name}</small></td>
+      <td><Badge value={task.status} /></td><td><Badge value={task.priority} /></td>
+      <td>{memberName(members, task.assigned_user_id)}</td><td className="numeric">{date(task.updated_at)}</td>
+    </tr>)}</tbody></table></div> : <Empty>No tasks match these filters.</Empty>
 }
 
 export function TaskQueue() {
@@ -34,7 +36,7 @@ export function TaskQueue() {
   }
   return <>
     <Heading title="Task queue" description="Review proposals, assign approved work, and close out results.">
-      {project && <Button asChild variant="ghost"><Link to="/tasks/new">New task</Link></Button>}
+      {project && <Button asChild><Link to="/tasks/new">New task <ArrowRight size={15} /></Link></Button>}
     </Heading>
     <div className="toolbar" aria-label="Task filters">
       <ListFilter size={17} aria-hidden />
@@ -93,11 +95,9 @@ export function TaskDetail() {
   const canReview = manager || assigned
   const blocked = details?.dependencies.some(({ status }) => status !== "completed")
   const change = (name: string) => action.mutate(() => api.post(`/tasks/${taskId}/${name}`, {}))
-  return <QueryState query={task}>{data && <>
-      <header className="page-heading task-heading">
-        <div className="title-line"><h1>{data.title}</h1><Link className="icon-button" to="/tasks" aria-label="Back"><ArrowLeft size={16} /></Link></div>
-        <div className="title-meta"><p>Updated {date(data.updated_at)}</p><Badge value={data.status} /></div>
-      </header>
+  return <><Link className="back text-link" to="/tasks"><ArrowLeft size={15} /> Task queue</Link>
+    <QueryState query={task}>{data && <>
+      <Heading title={data.title} description={`Updated ${date(data.updated_at)}`}><Badge value={data.status} /></Heading>
       <div className="detail-grid"><div className="stack">
         <Section title="Objective"><div className="body-copy">{data.description}</div><h3>Acceptance criteria</h3><p className="body-copy">{data.acceptance_criteria}</p></Section>
         {data.status === "proposed" && (owner || manager) && <details className="panel project-management">
@@ -158,4 +158,5 @@ export function TaskDetail() {
         </Section>
       </div></div>
     </>}</QueryState>
+  </>
 }

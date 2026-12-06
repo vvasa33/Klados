@@ -3,7 +3,7 @@ import { z } from "zod"
 import type { Principal } from "../auth/auth.guard"
 import { checkData, isManager } from "../data-errors"
 import { OrganizationsService } from "../organizations/organizations.service"
-import { id, parse, text } from "../validation"
+import { parse, text } from "../validation"
 
 const packageEntry = z.strictObject({
   ecosystem: z.enum(["npm", "pypi"]),

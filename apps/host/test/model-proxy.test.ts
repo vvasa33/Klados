@@ -17,7 +17,7 @@ test("model proxy refuses missing run token and never echoes api key", async () 
 
   let usageReports = 0
   const nest = createServer(async (request, response) => {
-    for await (const _chunk of request) { /* drain */ }
+    for await (const chunk of request) void chunk
     if (request.url?.endsWith("/usage")) {
       usageReports += 1
       response.writeHead(204).end()

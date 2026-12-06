@@ -21,6 +21,16 @@
         { "type": "title", "text": "Klados" },
         { "type": "divider" },
         {
+          "type": "dropdown",
+          "label": "Organization",
+          "value": "SenseGuard"
+        },
+        {
+          "type": "dropdown",
+          "label": "Project",
+          "value": "auth-gateway"
+        },
+        {
           "type": "viewSwitch",
           "items": ["Shadow", "Forest"],
           "note": "Plain labels. No outline, no fill, no Open text."
@@ -54,6 +64,15 @@
               "people": ["Edward Marine"],
               "branch": "feat/invoice-retry"
             }
+          ]
+        },
+        {
+          "type": "integrations",
+          "heading": "Integrations",
+          "note": "Clickable rows under the tasks. Each row is an MCP.",
+          "items": [
+            { "name": "Klados", "kind": "MCP", "opens": "setup-health" },
+            { "name": "GitHub", "kind": "MCP" }
           ]
         },
         {
@@ -100,6 +119,20 @@
         "body": "Checks the bearer token, then hands the request to sessions.",
         "alsoOpen": { "name": "SessionStore", "scope": "sessions" }
       }
+    },
+    "kladosMcp": {
+      "frame": { "id": "39:522", "name": "Desktop, Klados MCP", "image": "screens/desktop-klados-mcp.png" },
+      "sidebarSelection": "Klados MCP row is filled. Organization and Project stay SenseGuard and auth-gateway.",
+      "title": "Klados MCP",
+      "subtitle": "Setup and health",
+      "status": "Healthy",
+      "checks": [
+        { "label": "Connection", "value": "Reachable", "tone": "healthy" },
+        { "label": "Credentials", "value": "Present", "tone": "healthy" },
+        { "label": "Tools", "value": "4 registered", "tone": "healthy" },
+        { "label": "Run approval", "value": "Needs a person on the thread", "tone": "waiting" }
+      ],
+      "setup": "Installed for SenseGuard, on the auth-gateway project. Agents can call it after someone on the thread approves the run."
     }
   },
   "mobile": {

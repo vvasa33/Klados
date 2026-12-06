@@ -4,7 +4,8 @@ import { useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { date, label, query, taskStatuses } from "./routes"
 import type { Brief, Page, Task } from "./types"
-import { Badge, Button, Empty, ErrorNote, Field, Form, Heading, QueryState, Section, SourceLinks, useAction, value } from "./ui"
+import { Person } from "./person"
+import { Badge, Button, Empty, ErrorNote, Field, Form, Heading, QueryState, Section, SourceLinks, SourceMark, useAction, value } from "./ui"
 import { memberName, TaskNote, useWorkspace } from "./workspace"
 import { LaunchForm, RunList } from "./agents"
 import { RelationshipView } from "./knowledge"
@@ -96,7 +97,7 @@ export function TaskDetail() {
   return <QueryState query={task}>{data && <>
       <header className="page-heading task-heading">
         <div className="title-line"><h1>{data.title}</h1><Link className="icon-button" to="/tasks" aria-label="Back"><ArrowLeft size={16} /></Link></div>
-        <div className="title-meta"><p>Updated {date(data.updated_at)}</p><Badge value={data.status} /></div>
+        <div className="title-meta"><Badge value={data.status} /><p>Updated {date(data.updated_at)}</p></div>
       </header>
       <div className="detail-grid"><div className="stack">
         <Section title="Objective"><div className="body-copy">{data.description}</div><h3>Acceptance criteria</h3><p className="body-copy">{data.acceptance_criteria}</p></Section>
@@ -114,10 +115,10 @@ export function TaskDetail() {
           </Form>
         </details>}
         {data.result && <Section title="Submitted result"><p className="body-copy">{data.result}</p>
-          {details?.recommendation?.result_by && <small>Submitted by {memberName(members, details.recommendation.result_by)}</small>}</Section>}
+          {details?.recommendation?.result_by && <small className="submitted">Submitted by <Person id={details.recommendation.result_by} name={memberName(members, details.recommendation.result_by)} /></small>}</Section>}
         <Section title="Supporting context"><QueryState query={brief}>
           {details?.context.length ? details.context.map((entry) => <article className="evidence" key={entry.id}>
-            <Link className="row-link" to={`/context/${entry.id}`}>{entry.title}</Link><p>{entry.excerpt}</p><SourceLinks source={entry.source} />
+            <Link className="row-link source-title" to={`/context/${entry.id}`}><SourceMark source={entry.source} />{entry.title}</Link><p>{entry.excerpt}</p><SourceLinks source={entry.source} />
           </article>) : <Empty>No linked evidence.</Empty>}
           {details?.structural && <RelationshipView entity={details.structural} />}
         </QueryState></Section>
@@ -131,14 +132,17 @@ export function TaskDetail() {
         </Section>}
       </div><div className="stack">
         <Section title="Next action">
-          <dl className="facts"><dt>Priority</dt><dd><Badge value={data.priority} /></dd><dt>Assignee</dt><dd>{memberName(members, data.assigned_user_id)}</dd></dl>
-          {details?.recommendation && <p>{details.recommendation.rationale}{details.recommendation.suggested_user_id && <> Suggested: {memberName(members, details.recommendation.suggested_user_id)}.</>}</p>}
+          <dl className="facts"><dt>Priority</dt><dd><Badge value={data.priority} /></dd><dt>Assignee</dt><dd><Person id={data.assigned_user_id} name={memberName(members, data.assigned_user_id)} /></dd></dl>
+          {details?.recommendation && <>
+            <p>{details.recommendation.rationale}</p>
+            {details.recommendation.suggested_user_id && <p className="suggested"><span>Suggested:</span><Person id={details.recommendation.suggested_user_id} name={memberName(members, details.recommendation.suggested_user_id)} /></p>}
+          </>}
           {["proposed", "approved"].includes(data.status) && (owner || manager) && <Form submit={(form) => api.patch(`/tasks/${taskId}`, { assignedUserId: value(form, "assignee") || null })}>
             <Field label="Change assignee"><select name="assignee" defaultValue={data.assigned_user_id ?? ""}><option value="">Unassigned</option>{members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</select></Field>
             <Button variant="outline" type="submit">Save assignment</Button>
           </Form>}
           {data.status === "proposed" && canReview && <div className="actions">
-            <Button disabled={action.isPending} onClick={() => change("approve")}><CircleCheck size={16} /> Approve task</Button>
+            <Button className="approve" disabled={action.isPending} onClick={() => change("approve")}><CircleCheck size={16} /> Approve task</Button>
             <Button variant="outline" disabled={action.isPending} onClick={() => change("dismiss")}>Dismiss</Button></div>}
           {data.status === "in_review" && !assigned && (owner || manager) && <Button disabled={action.isPending} onClick={() => change("complete")}>Complete review</Button>}
           {data.status === "approved" && assigned && <> <p>{blocked ? "Complete the prerequisites before starting work." : "Use your local MCP client or authorize a cloud agent."}</p>

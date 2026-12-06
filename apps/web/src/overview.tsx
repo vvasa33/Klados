@@ -6,7 +6,7 @@ import { RunList } from "./agents"
 import { activeRuns, date, query } from "./routes"
 import { TaskRows } from "./tasks"
 import type { ContextRecord, Page, Repository, Run, Slack, Task } from "./types"
-import { Badge, Empty, Heading, QueryState, Section } from "./ui"
+import { Badge, Empty, Heading, QueryState, Section, SourceMark } from "./ui"
 import { useWorkspace } from "./workspace"
 
 export function Overview() {
@@ -44,7 +44,7 @@ export function Overview() {
       <Section title="Recent organizational activity" action={<Link className="text-link" to="/context">Explore context</Link>}>
         <QueryState query={activity}>{activity.data?.items.length ? activity.data.items.map((record) => (
           <Link key={record.id} to={`/context/${record.id}`} className="simple-row row-link">
-            <div><strong>{record.title}</strong><small>{date(record.created_at)}</small></div><Badge value={record.type} />
+            <div><strong className="source-title"><SourceMark source={record.source} />{record.title}</strong><small>{date(record.created_at)}</small></div><Badge value={record.type} />
           </Link>
         )) : <Empty>No findings or decisions to review yet.</Empty>}</QueryState>
       </Section>

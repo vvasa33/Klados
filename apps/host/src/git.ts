@@ -36,18 +36,32 @@ async function withAskpass<T>(token: string, fn: (env: NodeJS.ProcessEnv) => Pro
   const script = join(dir, "askpass.sh")
   await writeFile(script, `#!/bin/sh\necho '${token.replace(/'/g, "'\\''")}'\n`, { mode: 0o700 })
   try {
-    return await fn({
+    return await fn(gitEnv({
       ...process.env,
-      GIT_TERMINAL_PROMPT: "0",
       GIT_ASKPASS: script,
-    })
+    }))
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 }
 
-async function git(cwd: string, args: string[], env = process.env) {
-  await exec("git", args, { cwd, env })
+function gitEnv(extra: NodeJS.ProcessEnv = process.env) {
+  return {
+    ...extra,
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_AUTHOR_NAME: "Klados Test",
+    GIT_AUTHOR_EMAIL: "test@klados.local",
+    GIT_COMMITTER_NAME: "Klados Test",
+    GIT_COMMITTER_EMAIL: "test@klados.local",
+  }
+}
+
+async function git(cwd: string, args: string[], env = gitEnv()) {
+  await exec("git", ["-c", "credential.helper=", "-c", "safe.directory=*", ...args], {
+    cwd,
+    env,
+    timeout: 20_000,
+  })
 }
 
 async function assertNoTokenInWorktree(workdir: string, token: string) {

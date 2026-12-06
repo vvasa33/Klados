@@ -170,9 +170,16 @@ export class RunsService {
     const { error } = await system.rpc("set_run_token_hash", { run: runId, hash })
     checkData(error)
     const { token: gitToken } = await this.github.installationToken()
+    const { data: packageRows, error: packageError } = await system.from("package_allowlist")
+      .select("ecosystem,name,version_range").eq("organization_id", organizationId)
+      .returns<{ ecosystem: "npm" | "pypi"; name: string; version_range: string }[]>()
+    checkData(packageError)
+    const apiBaseUrl = (process.env.API_PUBLIC_URL ?? "https://klados.vercel.app").replace(/\/$/, "")
     await this.execution.start({
       runId,
       token,
+      organizationId,
+      userId: assigneeUserId,
       repositories,
       budget: {
         maxSubagents: run.max_subagents,
@@ -181,7 +188,17 @@ export class RunsService {
         webCallLimit: run.web_call_limit,
       },
       gitToken,
+      packages: (packageRows ?? []).map(({ ecosystem, name, version_range }) => ({
+        ecosystem, name, versionRange: version_range,
+      })),
+      apiBaseUrl,
     })
+  }
+
+  async appendLog(runId: string, text: string) {
+    const system = this.gateway.system()
+    const { error } = await system.rpc("append_run_log", { run: runId, body: text })
+    checkData(error)
   }
 
   async heartbeat(runId: string, status?: "running") {

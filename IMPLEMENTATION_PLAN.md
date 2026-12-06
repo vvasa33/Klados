@@ -99,11 +99,11 @@ Administrators provision initial organizations and memberships through Supabase.
 - [x] M2 Context and tasks. Depends on M1. Two organization members share context and associate it with tasks. Validate the backend lifecycle and REST flows.
 - [x] M3 MCP transport and context/task tools. Depends on M2. Stateless Streamable HTTP in Nest with human Supabase tokens and Klados run JWTs. Tools cover context search, get, and publish; human task propose (repository links and budgets are rejected until the runs migration); and task result submission. Run tokens are scoped to one assignee, project, and capability set. Token hashes are not stored yet.
 - [x] M3 web tools. Depends on M2 MCP transport. Firecrawl `web_search` and `web_fetch` with an SSRF guard, per-run quota of 20 provider calls per run (20 per organization per UTC day for humans), response size caps, and `run_web_events` audit rows (`run_id` is not yet a foreign key until the runs migration).
-- [ ] M4 VM host. Depends on M3.
+- [x] M4 VM host. Depends on M3.
   - [x] Control plane (migration `20261205000400_execution.sql`, repository links, executable approval into durable runs, mock execution provider, gce-vm HTTP client contract, host callbacks, GitHub App token minting, reconcile cron route). `run_web_events.run_id` remains uuid without a foreign key so web-tool tests can record events before run rows exist.
-  - [ ] Host daemon on Compute Engine (Vercel OIDC ingress, Google ID callback audience, `runsc`, git mirrors and worktrees, branch push with short-lived GitHub App token, model proxy, package allowlist proxy).
-  - [ ] Runner image (bubblewrap or nsjail supervision, restricted tool allowlist, idle stop, worktree cleanup). No live VM in this milestone.
-- [ ] M5 End-to-end. Depends on M4. One real approved task against a real GitHub repository through the hosted API: launch, context, web search, an allowlisted install, a pushed branch, and human review. Record mock and live evidence.
+  - [x] Host daemon code and mock/local git tests (Vercel OIDC ingress, Google ID callback audience, `runsc` command wiring, git worktrees, branch push with short-lived GitHub App token held in memory, model proxy, package allowlist proxy, `run_logs` callback). Live Compute Engine VM provisioning is an operator blocker and was not done in this branch.
+  - [x] Runner image source and escape tests (bubblewrap argv supervision, restricted tool allowlist, idle-stop hooks in the runtime interface). Image build on a VM with `runsc` is an operator blocker.
+- [ ] M5 End-to-end. Depends on M4. One real approved task against a real GitHub repository through the hosted API: launch, context, web search, an allowlisted install, a pushed branch, and human review. Record mock and live evidence. Live VM, Tailscale, and Secret Manager are not provisioned.
 
 ## Final Architecture Checklist
 

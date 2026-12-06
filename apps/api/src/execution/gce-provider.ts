@@ -19,9 +19,13 @@ export class GceExecutionProvider implements ExecutionProvider {
     await this.post("/runs", {
       runId: input.runId,
       token: input.token,
+      organizationId: input.organizationId,
+      userId: input.userId,
       repositories: input.repositories,
       budget: input.budget,
       gitToken: input.gitToken,
+      packages: input.packages,
+      apiBaseUrl: input.apiBaseUrl,
     })
   }
 

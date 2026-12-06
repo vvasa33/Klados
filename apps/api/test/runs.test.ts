@@ -161,6 +161,32 @@ test("spawn, cancel, heartbeat, relaunch, and reconcile", async () => {
   assert.equal(stale.status, "failed")
 })
 
+test("host token appends run logs and human token cannot", async () => {
+  mockExecutionEvents.length = 0
+  const task = await call<{ id: string }>(a, "POST", "/tasks", 201, taskInput)
+  const repo = await call<{ id: string }>(a, "POST", `/organizations/${lab}/projects/${project}/repositories`, 201, {
+    owner: "logs", name: `repo-${task.id.slice(0, 8)}`,
+  })
+  await call(a, "POST", `/tasks/${task.id}/repositories`, 201, { repositoryId: repo.id })
+  const launched = await call<{ runId: string }>(b, "POST", `/tasks/${task.id}/approve`, 200, { budget })
+  await fetch(`${fixture.url}/internal/runs/${launched.runId}/logs`, {
+    method: "POST",
+    headers: { Authorization: "Bearer host-token", "Content-Type": "application/json" },
+    body: JSON.stringify({ text: "sandbox line" }),
+  }).then((response) => assert.equal(response.status, 204))
+  const denied = await fetch(`${fixture.url}/internal/runs/${launched.runId}/logs`, {
+    method: "POST",
+    headers: { Authorization: "Bearer alice-token", "Content-Type": "application/json" },
+    body: JSON.stringify({ text: "nope" }),
+  })
+  assert.equal(denied.status, 401)
+  const rows = await fixture.asOwner(async (tx) =>
+    (await tx.query("select body from run_logs where run_id=$1", [launched.runId])).rows as { body: string }[],
+  )
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0]!.body, "sandbox line")
+})
+
 test("token hash matches issued run token", async () => {
   const start = mockExecutionEvents.find(({ type }) => type === "start")
   if (!start?.input) return

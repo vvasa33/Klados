@@ -7,12 +7,22 @@ export interface ExecutionBudget {
   webCallLimit: number
 }
 
+export interface ExecutionPackageAllowlistEntry {
+  ecosystem: "npm" | "pypi"
+  name: string
+  versionRange: string
+}
+
 export interface ExecutionStartInput {
   runId: string
   token: string
+  organizationId: string
+  userId: string
   repositories: { owner: string; name: string; defaultBranch: string }[]
   budget: ExecutionBudget
   gitToken: string
+  packages: ExecutionPackageAllowlistEntry[]
+  apiBaseUrl: string
 }
 
 export interface ExecutionProvider {

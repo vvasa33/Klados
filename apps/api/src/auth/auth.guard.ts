@@ -15,9 +15,14 @@ if (typeof globalThis.WebSocket === "undefined") {
     onmessage: ((this: WebSocket, ev: MessageEvent) => unknown) | null = null
     onclose: ((this: WebSocket, ev: CloseEvent) => unknown) | null = null
     onerror: ((this: WebSocket, ev: Event) => unknown) | null = null
-    constructor(_url: string | URL, _protocols?: string | string[]) {}
+    constructor(url?: string | URL, protocols?: string | string[]) {
+      void url
+      void protocols
+    }
     close() {}
-    send(_data: string | ArrayBufferLike | Blob | ArrayBufferView) {}
+    send(data?: string | ArrayBufferLike | Blob | ArrayBufferView) {
+      void data
+    }
     addEventListener() {}
     removeEventListener() {}
   }

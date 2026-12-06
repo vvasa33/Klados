@@ -13,6 +13,7 @@ const outcomeBody = z.strictObject({
   summary: z.string().max(2000).optional(),
 })
 const usageBody = z.strictObject({ modelCents: z.number().int().min(1) })
+const logBody = z.strictObject({ text: z.string().min(1).max(20000) })
 
 @Controller("internal/runs")
 export class InternalRunsController {
@@ -40,6 +41,14 @@ export class InternalRunsController {
     await verifyHostBearer(hostBearer(request.headers.authorization), process.env.HOST_CALLBACK_AUDIENCE)
     const { modelCents } = parse(usageBody, body)
     await this.runs.reportUsage(id, modelCents)
+  }
+
+  @Post(":id/logs")
+  @HttpCode(204)
+  async logs(@Param("id", new ParseUUIDPipe()) id: string, @Req() request: Request, @Body() body: unknown) {
+    await verifyHostBearer(hostBearer(request.headers.authorization), process.env.HOST_CALLBACK_AUDIENCE)
+    const { text } = parse(logBody, body)
+    await this.runs.appendLog(id, text)
   }
 
   @Get("reconcile")

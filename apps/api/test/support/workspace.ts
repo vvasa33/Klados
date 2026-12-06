@@ -22,7 +22,7 @@ const accounts = new Map([
 ])
 const tables = new Set([
   "memberships", "projects", "context", "tasks", "task_context", "run_web_events",
-  "repositories", "task_repositories", "runs", "package_allowlist",
+  "repositories", "task_repositories", "runs", "run_logs", "package_allowlist",
 ])
 const rpcFunctions = new Map([
   ["launch_task", "public.launch_task"],
@@ -32,6 +32,7 @@ const rpcFunctions = new Map([
   ["touch_run", "public.touch_run"],
   ["apply_run_outcome", "public.apply_run_outcome"],
   ["report_run_usage", "public.report_run_usage"],
+  ["append_run_log", "public.append_run_log"],
 ])
 
 function identifier(name: string) {

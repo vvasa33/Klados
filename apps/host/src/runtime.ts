@@ -20,6 +20,7 @@ export class FakeRuntime implements HostRuntime {
   readonly calls: { type: string; detail?: unknown }[] = []
   private readonly sandboxes = new Map<string, NodeJS.Timeout>()
   private readonly lastActivity = new Map<string, number>()
+  private readonly exited = new Map<string, number>()
   private readonly exitCode: (runId: string) => number
 
   constructor(options: FakeRuntimeOptions = {}) {
@@ -38,6 +39,7 @@ export class FakeRuntime implements HostRuntime {
     const timer = setTimeout(() => {
       const handler = this.exitHandlers.get(spec.runId)
       if (handler) handler(code)
+      else this.exited.set(spec.runId, code)
     }, 10)
     this.sandboxes.set(spec.runId, timer)
     return { pid: 42_000 + this.sandboxes.size }
@@ -48,6 +50,8 @@ export class FakeRuntime implements HostRuntime {
 
   waitForExit(runId: string) {
     if (this.cancelledEarly.has(runId)) return Promise.resolve(130)
+    const already = this.exited.get(runId)
+    if (already !== undefined) return Promise.resolve(already)
     return new Promise<number>((resolve) => {
       this.exitHandlers.set(runId, (code) => {
         this.exitHandlers.delete(runId)

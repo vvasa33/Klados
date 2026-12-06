@@ -6,11 +6,11 @@ Klados lets employees and their existing agents share organization context and r
 
 ## Requirements Analysis
 
-Use the specified pnpm, Next.js, NestJS, Supabase, Vercel, MCP, Cloud Run Jobs and Claude Agent SDK stack. Keep durable state in Supabase and measure the acceptance criteria below against real infrastructure where available.
+Use the specified pnpm, Next.js, NestJS, Supabase, Vercel, MCP, Compute Engine with gVisor and Claude Agent SDK stack. Keep durable state in Supabase and measure the acceptance criteria below against real infrastructure where available.
 
 ## Recommended Architecture
 
-Two Vercel projects share one workspace. The Nest application owns business rules and serves both HTTP interfaces. Supabase enforces tenant boundaries independently. Cloud Run workers operate against authenticated API endpoints.
+Two Vercel projects share one workspace. The Nest application owns business rules and serves both HTTP interfaces. Supabase enforces tenant boundaries independently. A Compute Engine VM runs gVisor sandboxes that call authenticated API endpoints and on-host proxies.
 
 ## Architecture Diagram
 
@@ -19,14 +19,22 @@ flowchart LR
   Web["Next.js dashboard"] --> API["NestJS REST and MCP"]
   Client["Existing coding agent"] --> API
   API --> DB["Supabase Auth, PostgreSQL and Storage"]
-  API --> Job["Cloud Run Job"]
-  Job --> API
-  Job --> Claude["Claude Agent SDK"]
+  API -->|"HTTPS + Vercel OIDC"| Host["GCE VM host daemon"]
+  Host --> Container["gVisor container per org member"]
+  Container -->|"run token"| API
+  Container --> Proxy["Model proxy"]
+  Proxy --> Claude["Claude API"]
+  Host --> Pkg["Package allowlist proxy"]
+  API --> Firecrawl["Firecrawl web_search / web_fetch"]
 ```
 
 ## Component Responsibilities
 
 Auth verifies human credentials. Organizations and projects expose membership-scoped discovery. Context and tasks own knowledge, associations and approval. Agents own durable configurations. Execution owns run authorization, launch, reconciliation and callbacks.
+
+### Execution model
+
+Nest pushes HTTPS to the host control API; the host does not poll. The host callbacks Nest with a Google-signed ID token. One long-lived gVisor container runs per (organization, member). Repository work runs as the sub-agent Linux user inside that container. Sub-agents call Nest MCP with a Klados run token. `web_fetch` may reach any public URL but executes only in Nest via Firecrawl. Dependencies install through an organization package allowlist enforced by the host registry proxy. Git mirrors and worktrees live on the host; branches push with a short-lived GitHub App token that never enters a container. A single human approval creates the execution grant and enqueues one run. Tailscale serves operator SSH and VM-to-VM traffic only; Vercel and user containers do not join the tailnet.
 
 ## Data Architecture
 
@@ -54,7 +62,7 @@ Measure HTTP p95 and launch submission separately. Use indexes and bulk retrieva
 
 ## Deployment Architecture
 
-Vercel recognizes the conventional NestJS entry and Next.js workspace. Supabase hosts Auth and persistent data. Cloud Run Jobs execute bounded workloads with Vercel OIDC and service-account impersonation planned for the launch path.
+Vercel recognizes the conventional NestJS entry and Next.js workspace. Supabase hosts Auth and persistent data. One or more Compute Engine VMs run the host daemon, gVisor (`runsc`), the model proxy, and the package allowlist proxy. HTTPS terminates in front of the host control API (Caddy or a load balancer). Nest authenticates to the host with Vercel OIDC. The host callbacks Nest with a Google ID token whose audience Nest verifies. Operator access to VMs uses Tailscale; no public SSH.
 
 ## Technology Decisions
 
@@ -63,7 +71,7 @@ Vercel recognizes the conventional NestJS entry and Next.js workspace. Supabase 
 | Vercel NestJS and Next.js | Native framework support and independent deployment | Platform limits constrain request durations. Core services remain portable. |
 | Supabase PostgreSQL and RLS | Tenant checks and relational integrity live near data | Auth integration requires policy-aware migrations. Data remains PostgreSQL. |
 | Stateless Streamable HTTP | Existing coding clients can reconnect without server affinity | Ongoing status requires explicit retrieval. |
-| Cloud Run Jobs | Bounded container executions | Cloud-specific launch identifiers stay behind the provider interface. |
+| Compute Engine VM plus gVisor | Per-member sandboxes with kernel isolation via `runsc` | A long-lived node agent and a public HTTPS control port, isolated by OIDC, instead of Cloud Run job isolation. The provider interface keeps `gce-vm` replaceable; tests use a `mock` provider. |
 
 ## Alternatives Considered
 
@@ -79,6 +87,9 @@ Administrators provision initial organizations and memberships through Supabase.
 |---|---|
 | Cross-tenant relationships | Tenant-qualified references and direct RLS tests |
 | Launch ambiguity after a timeout | Durable idempotency keys and reconciliation before any repeat launch |
+| Sandbox escape or sibling access | Per-sub-agent user, namespaces, cgroups, and gVisor; escape tests |
+| Exfiltration through web search and fetch | Tools run in Nest via Firecrawl, per-run quotas and logging, SSRF blocks on private and metadata addresses. Fetch may reach any public URL. Query text can still leak data; that limit is accepted and logged. |
+| Dependency poisoning | Per-package allowlist enforced by a host registry proxy, lockfile required, install scripts disabled, content-hashed read-only cache |
 | Malicious instructions in context | Scoped credentials, finite budgets and a restricted tool allowlist |
 | Missing infrastructure credentials | Record mock and live acceptance separately |
 
@@ -86,9 +97,9 @@ Administrators provision initial organizations and memberships through Supabase.
 
 - [x] M1 Infrastructure. Both builds and all backend acceptance checks passed. Hosted dashboard validation was deferred at the user's request.
 - [x] M2 Context and tasks. Depends on M1. Two organization members share context and associate it with tasks. Validate the backend lifecycle and REST flows.
-- [ ] M3 MCP. Depends on M2. Verify external Streamable HTTP clients can search, publish, create tasks and configure agents. Exercise every tool.
-- [ ] M4 Cloud execution. Depends on M3. Verify idempotent launch, callbacks, cancellation and reconnect-and-retrieve through the mock provider and then Cloud Run.
-- [ ] M5 End-to-end. Depends on M4. Verify scoped runner reads and publication, failure handling, authorization, performance and the live acceptance scenario.
+- [ ] M3 MCP. Depends on M2. Stateless Streamable HTTP in Nest, one transport per request. Human Supabase tokens and Klados run tokens. Tools for context search, get, and publish; propose a task with repositories and a budget; submit a result. Then Firecrawl `web_search` and `web_fetch` with an SSRF guard, per-run quotas, response size caps, and an audit log. Run tokens carry capabilities `context:read`, `context:write`, `task:result`, and `web`, are scoped to one run and its project, and expire with the run's wall-clock budget. Only the token hash is stored.
+- [ ] M4 VM host. Depends on M3. Tables for repositories, task_repositories, runs, hosts, package_allowlist, and run_web_events, with organization-scoped foreign keys and RLS. Approving a task creates the execution grant, enqueues one run, and moves the task to `in_progress`. A failed or cancelled run returns the task to `approved` without a second approval, inside the original budget. Child sub-agents are capped by that approval and cannot request launches. Provider interface with `mock` and `gce-vm`. Host daemon verifies Vercel OIDC, runs `runsc`, keeps git mirrors and per-run worktrees, pushes `klados/run-<id>` with a short-lived GitHub App token, and runs the model proxy and the package allowlist proxy. Runner image supervises sub-agents through bubblewrap or nsjail with a fixed tool allowlist. Containers stop after 30 minutes idle. Worktrees are deleted after push. Vercel Cron reconciles stale heartbeats. One VM; a hosts table records placement. Transcripts go to Supabase Storage for 30 days via Nest callbacks.
+- [ ] M5 End-to-end. Depends on M4. One real approved task against a real GitHub repository through the hosted API: launch, context, web search, an allowlisted install, a pushed branch, and human review. Record mock and live evidence.
 
 ## Final Architecture Checklist
 

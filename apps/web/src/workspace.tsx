@@ -5,12 +5,12 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { apiClient, supabase, type Api } from "./api"
 import { previewClient, previewSession } from "./preview"
-import { query } from "./routes"
+import { invitationCode, query } from "./routes"
 import type { Member, Org, Page, Project, Task } from "./types"
 import { GithubMark, Logo } from "./logo"
 import { Button, ErrorNote, Field, Form, Loading, value } from "./ui"
 
-type Workspace = { api: Api; session: Session; org?: Org; project?: Project; projects: Project[]; members: Member[]; selectProject(id: string): void }
+type Workspace = { api: Api; session: Session; org?: Org; project?: Project; projects: Project[]; members: Member[]; selectOrganization(id: string): void; selectProject(id: string): void }
 const context = createContext<Workspace | null>(null)
 export function useWorkspace() {
   const workspace = useContext(context)
@@ -51,7 +51,7 @@ export function WorkspaceShell() {
   const [collapsed, setCollapsed] = useState(localStorage.getItem("klados-nav") === "collapsed")
   const [dark, setDark] = useState(document.documentElement.dataset.theme !== "light")
   const [selection, setSelection] = useState(() => ({ org: localStorage.getItem("klados-org"), project: localStorage.getItem("klados-project") }))
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const navigate = useNavigate()
   useEffect(() => {
     if (localPreview) { setSession(previewSession); return }
@@ -100,8 +100,8 @@ export function WorkspaceShell() {
   }
   if (!supabase && !localPreview) return <main className="auth"><div className="auth-box"><div className="brand"><Logo /> <span>Klados</span></div><ErrorNote error={new Error("Public Supabase configuration is missing or invalid.")} /></div></main>
   if (session === undefined) return <main className="auth"><Loading /><ErrorNote error={authError} /></main>
-  if (!session) return <SignIn onLocal={localPreview ? () => setSession(previewSession) : undefined} />
-  const workspace = { api, session, org, project, projects: projects.data ?? [], members: members.data ?? [], selectProject }
+  if (!session) return <SignIn joining={pathname === "/join" && Boolean(invitationCode(new URLSearchParams(search).get("invite") ?? ""))} onLocal={localPreview ? () => setSession(previewSession) : undefined} />
+  const workspace = { api, session, org, project, projects: projects.data ?? [], members: members.data ?? [], selectOrganization, selectProject }
   const setupPaths = ["/projects", "/join"]
   if (pathname === "/reset-password") return <context.Provider value={workspace}><Outlet /></context.Provider>
   if (!setupPaths.includes(pathname) && organizations.isError) return <context.Provider value={workspace}><OrganizationError error={organizations.error} pending={organizations.isFetching} onRetry={() => { void organizations.refetch() }} /></context.Provider>
@@ -172,18 +172,18 @@ function EmptyOrganization() {
     <div className="brand"><Logo /> <span>Klados</span></div>
     <h1>Set up your organization</h1>
     <p>Create an organization or use an invitation to join your team.</p>
-    <Button asChild><Link to="/projects">Set up workspace</Link></Button>
+    <div className="actions"><Button asChild><Link to="/projects">Create an organization</Link></Button><Link className="text-link" to="/join">Join with an invitation</Link></div>
   </div></main>
 }
 
-function SignIn({ onLocal }: { onLocal?: () => void }) {
+function SignIn({ joining, onLocal }: { joining: boolean; onLocal?: () => void }) {
   const [mode, setMode] = useState<"login" | "signup" | "reset">("login")
   const [notice, setNotice] = useState("")
   return <main className="auth"><div className="auth-box">
     <div className="brand"><Logo /> <span>Klados</span></div>
     <h1>{mode === "signup" ? "Create an account" : mode === "reset" ? "Reset your password" : "Sign in to Klados"}</h1>
-    <p>Review work, share context, and coordinate agents with your team.</p>
-    <Form submit={async (data) => {
+    <p>{joining ? "Use the email address your Klados invitation was sent to." : "Review work, share context, and coordinate agents with your team."}</p>
+    <Form successMessage="" submit={async (data) => {
       if (!supabase) {
         if (onLocal && mode === "login") { onLocal(); return }
         throw new Error("Public Supabase configuration is missing or invalid.")
@@ -195,7 +195,10 @@ function SignIn({ onLocal }: { onLocal?: () => void }) {
         : mode === "reset" ? await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/reset-password" })
           : await supabase.auth.signInWithPassword({ email, password })
       if (result.error) throw result.error
-      if (mode !== "login") setNotice("Check your email for the next step.")
+      if (mode === "signup" && !("session" in result.data && result.data.session)) setNotice(joining
+        ? "Confirm your email, then return to this invitation link to join."
+        : "Check your email to confirm your account.")
+      if (mode === "reset") setNotice("Check your email for a password reset link.")
     }}>
       <Field label="Work email"><input type="email" name="email" autoComplete="email" required /></Field>
       {mode !== "reset" && <Field label="Password"><input type="password" name="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={6} /></Field>}
@@ -208,12 +211,21 @@ function SignIn({ onLocal }: { onLocal?: () => void }) {
 }
 
 export function Join() {
-  const { api } = useWorkspace()
+  const { api, session, selectOrganization } = useWorkspace()
   const [search] = useSearchParams()
   const navigate = useNavigate()
-  return <Form submit={(data) => api.post("/invitations/accept", { invitationId: value(data, "invite") })} onDone={() => { void navigate("/projects") }}>
-    <h1>Join an organization</h1><p>Use the account that received the invitation.</p>
-    <Field label="Invitation code"><input name="invite" defaultValue={search.get("invite") ?? ""} required /></Field>
+  const invite = search.get("invite") ?? ""
+  return <Form key={invite} successMessage="" submit={async (data) => {
+    const invitationId = invitationCode(value(data, "invite"))
+    if (!invitationId) throw new Error("Enter a valid Klados invitation link or code.")
+    return api.post<{ organizationId: string }>("/invitations/accept", { invitationId })
+  }} onDone={(data) => {
+    selectOrganization((data as { organizationId: string }).organizationId)
+    void navigate("/projects", { replace: true })
+  }}>
+    <h1>Join an organization</h1>
+    <p>Signed in as <strong>{session.user.email ?? "your Klados account"}</strong>. Use the email address listed on the invitation.</p>
+    <Field label="Invitation link or code"><input name="invite" defaultValue={invite} autoCapitalize="none" spellCheck={false} required /></Field>
     <Button type="submit">Accept invitation</Button>
   </Form>
 }

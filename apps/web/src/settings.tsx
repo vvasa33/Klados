@@ -15,7 +15,7 @@ function workspaceFields(project?: Project) {
 const workspaceInput = (data: FormData) => ({ name: value(data, "name"), slug: value(data, "slug") })
 
 export function ProjectsPage() {
-  const { api, org, projects, members, selectProject } = useWorkspace()
+  const { api, org, projects, members, selectOrganization, selectProject } = useWorkspace()
   const [share, setShare] = useState("")
   const [copied, setCopied] = useState(false)
   const action = useAction()
@@ -42,7 +42,7 @@ export function ProjectsPage() {
       </Section>}
     </div><div className="stack">
       {org && org.role !== "member" && <Section title="Invite employee">
-        <p>Create a seven-day link for a specific email address. Share the link with the recipient.</p>
+        <p>Create a link for the recipient’s email address and share it with them. The link expires after seven days.</p>
         <Form submit={(form) => api.post(`${orgPath}/invitations`, { email: value(form, "email") })} onDone={(data) => {
           setShare(location.origin + "/join?invite=" + encodeURIComponent((data as { invitationId: string }).invitationId))
           setCopied(false)
@@ -53,7 +53,7 @@ export function ProjectsPage() {
           void navigator.clipboard.writeText(share).then(() => setCopied(true)).catch(() => setCopied(false))
         }}><Copy size={15} /> {copied ? "Copied" : "Copy link"}</Button></>}
       </Section>}
-      <Section title="Create organization"><Form submit={(form) => api.post("/organizations", workspaceInput(form))}>
+      <Section title="Create organization"><Form submit={(form) => api.post<{ id: string }>("/organizations", workspaceInput(form))} onDone={(data) => { selectOrganization((data as { id: string }).id) }}>
         {workspaceFields()}<Button variant={org ? "outline" : "default"} type="submit">Create organization</Button>
       </Form><Link className="text-link" to="/join">Join with an invitation</Link></Section>
       {org && projects.length > 0 && <Section title="Connect your tools"><p>Map GitHub repositories and Slack channels to your project.</p>

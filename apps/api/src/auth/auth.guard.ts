@@ -3,12 +3,22 @@ import {
 } from "@nestjs/common"
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 import type { Request } from "express"
+import type { RunCapability } from "./run-token"
+import { signHs256Jwt } from "./jwt"
 
 export const SUPABASE = Symbol("SUPABASE")
+
+export interface RunClaims {
+  runId: string
+  organizationId: string
+  projectId: string
+  capabilities: RunCapability[]
+}
 
 export interface Principal {
   userId: string
   db: SupabaseClient
+  run?: RunClaims
 }
 
 export function supabaseGateway(url: string, key: string) {
@@ -17,6 +27,16 @@ export function supabaseGateway(url: string, key: string) {
   return {
     verify: (token: string) => authClient.auth.getUser(token),
     database: (token: string) => createClient(url, key, { ...options, accessToken: async () => token }),
+    databaseAs(userId: string) {
+      const secret = process.env.SUPABASE_JWT_SECRET
+      const accessToken = secret
+        ? signHs256Jwt({
+          sub: userId, role: "authenticated", aud: "authenticated",
+          exp: Math.floor(Date.now() / 1000) + 5 * 60,
+        }, secret)
+        : `as.${userId}`
+      return createClient(url, key, { ...options, accessToken: async () => accessToken })
+    },
   }
 }
 

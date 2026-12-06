@@ -6,7 +6,7 @@ export type { Project }
 export type Page<T> = { items: T[]; nextOffset: number | null }
 export type Task = {
   id: string; organization_id: string; project_id: string; title: string; description: string; acceptance_criteria: string;
-  creator_user_id: string; assigned_user_id: string | null; priority: string; status: string; result: string | null;
+  creator_user_id: string; assigned_user_id: string | null; priority: string; status: string; result: string | null; branch?: string | null;
   created_at: string; updated_at: string; context?: Page<string>
 }
 export type Source = {

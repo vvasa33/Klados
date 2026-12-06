@@ -21,7 +21,12 @@ jobs:
       - run: pnpm --filter @klados/shared build
       - run: pnpm --filter @klados/api test
       - run: pnpm --filter @klados/api typecheck
-      - run: pnpm --filter @klados/host test
+      - name: Host tests
+        timeout-minutes: 3
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+          GCM_INTERACTIVE: Never
+        run: env -u GIT_ASKPASS -u SSH_ASKPASS pnpm --filter @klados/host test
       - run: pnpm --filter @klados/host typecheck
       - run: pnpm --filter @klados/runner test
       - run: pnpm --filter @klados/runner typecheck

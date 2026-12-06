@@ -6,7 +6,7 @@
     "build": "tsc",
     "dev": "node --watch --import tsx src/main.ts",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
-    "test": "node --import tsx --test --test-timeout=30000 test/*.test.ts"
+    "test": "node --import tsx --test --test-timeout=20000 --test-force-exit test/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

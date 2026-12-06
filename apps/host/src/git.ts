@@ -57,10 +57,14 @@ function gitEnv(extra: NodeJS.ProcessEnv = process.env) {
 }
 
 async function git(cwd: string, args: string[], env = gitEnv()) {
+  const clean = { ...env }
+  if (!clean.GIT_ASKPASS) delete clean.GIT_ASKPASS
+  delete clean.SSH_ASKPASS
   await exec("git", ["-c", "credential.helper=", "-c", "safe.directory=*", ...args], {
     cwd,
-    env,
-    timeout: 20_000,
+    env: clean,
+    timeout: 15_000,
+    killSignal: "SIGKILL",
   })
 }
 

@@ -384,3 +384,37 @@ Set `GITHUB_APP_SLUG` on the API and register `<frontend origin>/integrations` a
 - Applied migrations `00600`, `00700`, `00900`, and `01000` to the linked production Supabase project. Updated the auth site URL and redirect allowlist and verified API CORS for the production frontend origin.
 - All 38 local tests, builds, type checks, and lint passed. Hosted checks passed for the public landing page, direct SPA routes, real browser sign-in and workspace rendering, membership and integration status reads, and tenant isolation. Two existing test employees completed a labeled production MCP smoke from finding and recommendation through approval, lease, result submission, and independent review.
 - Live GitHub installation, Slack ingestion, and Cloud Run execution are still pending production configuration and verification. The earlier Cloud Run setup trusts the preview subject and has a preview callback origin.
+
+### Production acceptance follow-up
+
+- Previously verified in production: Cloud Run execution and persisted results, duplicate launch replay, invalid grants, tenant isolation, failed-run error persistence, GitHub issue ingestion, and a Graphify snapshot at merge SHA `fb853235b8ea299725eca351e0d45796fdd7d19f`. These execution and ingestion tests were not rerun.
+- Two independent smoke employees completed the hosted dashboard and MCP workflow. MCP finding `5ea3f7aa-4acd-4fbf-b165-8c022f475b43` produced task `074a07d7-12c6-4bdc-9a8a-7fae3f0297f3`. Browser approval and independent review persisted. MCP claim and result submission persisted, and a separate employee session retrieved the completed result and linked finding. Direct route sign-in, session persistence on reload, and sign-out were verified. The browser displayed stored cloud results, token usage, and a failed-run error without launching another job.
+- Hosted onboarding accepted an email-bound link in the browser for an existing smoke account and persisted the member role. Wrong-account acceptance, replay, and member invitation attempts were rejected. Supabase now records e.marine's email as confirmed and the isolated workspace invitation as pending. The previous invitation email request returned HTTP 429. Klados created a shareable link.
+- A temporary project was created and renamed, and the browser rendered the updated name. The production GitHub authorization button reached github.com. The temporary project and smoke membership were removed. Active repository connections were untouched.
+- Full production acceptance remains open for the GitHub authorization callback and test repository association/removal, authorized SenseGuard Graphify MCP lookup and linked findings, and e.marine's own invitation acceptance. Slack and Google Meet were outside this round. No app code changed and the local regression suite was not rerun.
+
+- Production Graphify MCP search and entity lookup passed with temporary SenseGuard Member access, removed afterward. ExecutionService returned five relationships at the expected revision. The project had no structurally linked finding to retrieve.
+
+- Production GitHub API acceptance passed: the authorized installation listed vvasa33/Klados, the repo reconnected to SenseGuard API, and disconnect restored its inactive state. Temporary smoke Admin access was removed. The browser handoff had been verified earlier and the GitHub permission prompt was completed by the user.
+
+- Smoke A published linked finding `59b21a8d-10af-41c4-a992-965b2ece9d8c` in production and verified its pinned ExecutionService entity, five relationships, and backlink through a fresh MCP connection. Owner-session retrieval remains pending. Temporary smoke membership was removed.
+
+### Slack queue recovery
+
+- Production migration `20261206000100_ingestion_retry` removes the hourly batch cap for testing. The one-active-batch reservation, bounded batch size, and retry limits still apply.
+- Local integration verification passed for a queued event resuming after 12 already-recorded batches, scheduler authentication, and duplicate batch prevention. API type checking passed.
+- To activate automatic recovery, deploy the API change with a random 32-byte-or-longer `INGESTION_CRON_SECRET`. Store the same value in Supabase Vault as `klados_ingestion_cron_secret`. In Supabase Cron, schedule the SQL below every two minutes. Verify a signed scheduler call returns HTTP 200, then check that the stored Slack event advances without a repost.
+
+```sql
+select net.http_post(
+  url := 'https://klados.vercel.app/internal/intelligence/drain',
+  headers := jsonb_build_object('Authorization', 'Bearer ' || decrypted_secret),
+  timeout_milliseconds := 30000
+)
+from vault.decrypted_secrets where name = 'klados_ingestion_cron_secret';
+```
+
+- Production release `d5e52e0` enabled the retry endpoint. Supabase Cron job `klados-ingestion-drain` calls it every two minutes using a Vault-backed credential. A scheduled request returned HTTP 200.
+- The saved `SLACK-SMOKE-02` event reached a terminal failure after three extraction attempts and produced no matching task. Scheduler connectivity passed. Live task extraction remains open.
+
+- Production replay passed on API revision `af7824b`. The original `SLACK-SMOKE-02` event processed on its first attempt after replay and produced one Slack-linked, unassigned proposed task (`9dd946ce-7e95-4a57-b1c5-4c0b4402f9e6`). The focused Slack integration test and API type check passed before release.

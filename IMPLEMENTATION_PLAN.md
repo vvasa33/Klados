@@ -391,3 +391,5 @@ Set `GITHUB_APP_SLUG` on the API and register `<frontend origin>/integrations` a
 - Local PostgreSQL/HTTP acceptance verified authorization, exact thread routing, a dashboard review link, post-persistence delivery, and duplicate suppression. Slack API sends were mocked. Full API regression passed 35 tests and frontend route tests passed.
 - Preview live acceptance requires an isolated database with the migration applied, a Slack development app granted `chat:write`, workspace reauthorization, a mapped internal public channel, and an authenticated scheduler call against the preview. Production is gated on hosted acceptance.
 - Mention answering, follow-up context, and mention-driven task recommendations remain open. The public-channel audience authorization model must be validated before retrieved project information is sent to Slack.
+
+- Protected Vercel API and frontend preview builds passed for `2b9770d` in PR #13. Hosted Slack acceptance was not run. The preview API lacks Slack credentials and scheduler configuration. Production was not changed.

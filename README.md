@@ -1,6 +1,54 @@
 # Klados
 
-Klados gives employees and their agents a shared organizational workspace. The infrastructure milestone provides a Next.js dashboard and a NestJS API backed by Supabase Auth and PostgreSQL.
+**Shared project memory and task coordination for coding agents.**
+
+A finding from one employee’s agent can become a task for another. Klados keeps the evidence, approval, and result together so the next person can pick up the work from their own editor.
+
+[![MCP · Streamable HTTP](https://img.shields.io/badge/MCP-Streamable_HTTP-16754a?style=flat-square)](#connect-your-editor)
+[![TypeScript](https://img.shields.io/badge/TypeScript-monorepo-3178C6?style=flat-square&logo=typescript&logoColor=white)](#local-development)
+
+[Open Klados](https://klados-web.vercel.app) · [Run locally](#local-development) · [API reference](#context-and-task-api) · [Implementation notes](IMPLEMENTATION_PLAN.md)
+
+## Connect your editor
+
+1. Sign in to [Klados](https://klados-web.vercel.app), select your workspace, and open **MCP setup**. Copy your employee access token.
+2. Set the token in the environment that launches your editor or CLI. This Bash example keeps it out of shell history.
+
+   ```bash
+   read -r -s -p 'Klados access token: ' KLADOS_TOKEN
+   printf '\n'
+   export KLADOS_TOKEN
+   ```
+
+3. Start your editor from that environment and use its install button. Review the configuration before accepting it.
+
+[![Install in VS Code](https://img.shields.io/badge/Install_in-VS_Code-007ACC?style=for-the-badge)](https://vscode.dev/redirect/mcp/install?name=klados&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fklados.vercel.app%2Fmcp%22%2C%22headers%22%3A%7B%22Authorization%22%3A%22Bearer%20%24%7Benv%3AKLADOS_TOKEN%7D%22%7D%7D)
+[![Install in VS Code Insiders](https://img.shields.io/badge/Install_in-VS_Code_Insiders-147B70?style=for-the-badge)](https://insiders.vscode.dev/redirect/mcp/install?name=klados&config=%7B%22type%22%3A%22http%22%2C%22url%22%3A%22https%3A%2F%2Fklados.vercel.app%2Fmcp%22%2C%22headers%22%3A%7B%22Authorization%22%3A%22Bearer%20%24%7Benv%3AKLADOS_TOKEN%7D%22%7D%7D)
+[![Install in Cursor](https://img.shields.io/badge/Install_in-Cursor-24292f?style=for-the-badge)](cursor://anysphere.cursor-deeplink/mcp/install?name=klados&config=eyJ1cmwiOiJodHRwczovL2tsYWRvcy52ZXJjZWwuYXBwL21jcCIsImhlYWRlcnMiOnsiQXV0aG9yaXphdGlvbiI6IkJlYXJlciAke2VudjpLTEFET1NfVE9LRU59In19)
+
+If GitHub blocks the Cursor link, add this entry to your user-level `~/.cursor/mcp.json`.
+
+```json
+{
+  "mcpServers": {
+    "klados": {
+      "url": "https://klados.vercel.app/mcp",
+      "headers": { "Authorization": "Bearer ${env:KLADOS_TOKEN}" }
+    }
+  }
+}
+```
+
+For Codex, run `codex mcp add klados --url https://klados.vercel.app/mcp --bearer-token-env-var KLADOS_TOKEN`. See [Claude Code setup](#claude-code) for its config. When your token expires, get a fresh one and restart the client with the updated environment.
+
+Try asking your agent to “Find the latest authentication decisions for my project and show me any open tasks that reference them.” Your agent sees the projects your account can access. Task approval and final review remain human decisions.
+
+## What you can do
+
+- **Share what you learn.** Publish searchable findings, decisions, and requirements with links to the evidence.
+- **Hand off work.** Propose and assign tasks, link their supporting context, and review results in the dashboard.
+- **Trace changes to the code.** Connect GitHub repositories and look up bounded Graphify relationships by source revision.
+- **Run an approved agent.** Launch a configured agent in Cloud Run and retrieve the result after your client disconnects.
 
 ## Local development
 
@@ -33,7 +81,7 @@ from auth.users where email = 'bob@example.test';
 
 Sign in as Alice and select Klados Lab and Core Platform. Sign in as Bob in another browser profile and select Independent Lab and Private Project. Both authenticated users can call `GET /me` and `GET /organizations`. A request for the other tenant's `GET /organizations/{id}/projects` returns 404. Missing and invalid bearer credentials return 401.
 
-All members of an organization can read its projects during this milestone. The profile table stores internal identities, and organization membership determines tenant access. The API uses the caller's access token for database requests, so RLS also applies when the Data API is called directly.
+Organization members can read their organization’s projects. The profile table stores internal identities, and organization membership determines tenant access. The API uses the caller's access token for database requests, so RLS also applies when the Data API is called directly.
 
 ## Verification
 
@@ -52,10 +100,10 @@ Create two Vercel projects from the same Git repository and enable **Include sou
 
 | Project | Root Directory | Framework | Build command |
 |---|---|---|---|
-| Dashboard | `apps/web` | Next.js | `pnpm --filter @klados/shared build && pnpm build` |
+| Dashboard | `apps/web` | Vite | `pnpm --filter @klados/shared build && pnpm build` |
 | API | `apps/api` | NestJS | Vercel framework default |
 
-Set the variables from each app's `.env.example` to the matching Supabase and Vercel endpoints. Use the production dashboard URL for API `WEB_ORIGIN` and the production API URL for dashboard `NEXT_PUBLIC_API_URL`. Use the Supabase **publishable** key in both projects. Configure Auth's Site URL in Supabase and provision accounts through the Auth dashboard.
+Set the variables from each app's `.env.example` to the matching Supabase and Vercel endpoints. Use the production dashboard URL for API `WEB_ORIGIN` and the production API URL for dashboard `VITE_API_URL`. Use the Supabase **publishable** key in both projects. Configure Auth's Site URL in Supabase and provision accounts through the Auth dashboard.
 
 Apply the migration to the linked Supabase project with `supabase db push` before using the deployed dashboard. Create production organizations, projects and memberships through authorized administrative SQL. The local seed is for development.
 
@@ -63,7 +111,7 @@ See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the milestone checklist
 
 Run `pnpm --filter @klados/api test:supabase` against a running API and real Supabase project. Set `WEB_ORIGIN` to the dashboard origin allowed by the target API. Supply `KLADOS_API_URL` and `FIRST_EMAIL`, `FIRST_PASSWORD`, `FIRST_ORGANIZATION_ID`, `SECOND_EMAIL`, `SECOND_PASSWORD`, and `SECOND_ORGANIZATION_ID` in the environment. Use two smoke-test accounts in separate organizations. The check signs in through Supabase, verifies both profiles, tenant-scoped endpoints, and CORS, and checks that direct queries cannot read the other tenant’s organization or projects.
 
-## Milestone 2 REST API
+## Context and task API
 
 Send `Authorization: Bearer <Supabase access token>` to every route and `Content-Type: application/json` for JSON request bodies. Each caller can obtain their own user UUID from `GET /me`. Use the IDs from `GET /organizations` and `GET /organizations/{id}/projects` for scope. Request fields use camelCase and record fields use snake_case.
 
@@ -134,7 +182,7 @@ A task detail response includes the following fields, shown here after review is
 
 The local integration suite runs both migrations in embedded PostgreSQL, starts the Nest API, and uses a test adapter for Supabase Auth and PostgREST. Run `pnpm test` for the three-user workflow, all new routes, SQL policy and constraint tests, and the deterministic search cases.
 
-## Milestone 3 agent configurations
+## Agent configuration API
 
 Send an employee's Supabase access token as `Authorization: Bearer <access-token>`. Configurations record the owner from that token. Organization members can read configurations in their organization's projects. The owner or an organization admin or owner can update and disable them. Ownership, organization and project are fixed after creation. Agent operations save configuration without launching a job or calling a model.
 
@@ -149,7 +197,7 @@ Allowed capability labels are `context:read`, `context:write`, `tasks:read`, and
 
 ## Remote MCP
 
-Use Streamable HTTP at `http://localhost:3001/mcp` during local development or `https://<approved-preview-host>/mcp` for hosted testing. The production endpoint will be `https://klados.vercel.app/mcp` once this milestone is released.
+Use Streamable HTTP at `http://localhost:3001/mcp` during local development or `https://<approved-preview-host>/mcp` for hosted testing. The production endpoint is `https://klados.vercel.app/mcp`.
 
 ### Sign in without a frontend
 
@@ -224,7 +272,7 @@ MCP lists accept an integer limit from 1 to 5 and use `nextOffset` to continue. 
 
 For local verification run `pnpm test`. The suite exercises the official SDK against the NestJS application with independent requests and an embedded PostgreSQL database.
 
-## Milestone 4 cloud execution
+## Cloud execution
 
 The API keeps execution records in Supabase. A Cloud Run Job runs Vercel AI SDK with the direct OpenAI adapter and calls back independently of the initiating client.
 

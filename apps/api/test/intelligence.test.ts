@@ -32,9 +32,20 @@ test("Slack OAuth, signed channel events, bounded batch and evidence-linked prop
   const callback = new URL(app.url + "/slack/oauth/callback")
   callback.searchParams.set("state", new URL(url).searchParams.get("state")!)
   callback.searchParams.set("code", "test-code")
-  const installation = await fetch(callback)
-  assert.equal(installation.status, 200, await installation.clone().text())
-  assert.equal((await fetch(callback)).status, 403)
+  async function outcome(url: URL) {
+    const response = await fetch(url, { redirect: "manual" })
+    assert.equal(response.status, 303)
+    const target = new URL(response.headers.get("location")!)
+    assert.equal(target.pathname, "/integrations")
+    assert.equal(target.hash, "#slack")
+    assert.equal(target.searchParams.has("code"), false)
+    return target.searchParams.get("slack")
+  }
+  assert.equal(await outcome(callback), "connected")
+  assert.equal(await outcome(callback), "failed")
+  const declined = new URL(callback)
+  declined.search = "?error=access_denied"
+  assert.equal(await outcome(declined), "cancelled")
   assert.equal((await posts("/slack/connect", { ...scope, channel: "C123" }, "bob-token")).status, 403)
   await postOK("/slack/connect", { ...scope, channel: "C123" })
   await postOK("/slack/map-user", { organizationId: scope.organizationId, slackUserId: "U123", userId: fixtures.bob })

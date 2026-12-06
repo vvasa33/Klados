@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.26.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @klados/shared build
+      - run: pnpm --filter @klados/api test
+      - run: pnpm --filter @klados/api typecheck
+      - run: pnpm --filter @klados/host test
+      - run: pnpm --filter @klados/host typecheck
+      - run: pnpm --filter @klados/runner test
+      - run: pnpm --filter @klados/runner typecheck
+      - run: pnpm --filter @klados/web typecheck
+      - run: pnpm lint

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Session } from "@supabase/supabase-js"
-import { Bot, Database, GitBranch, LayoutDashboard, Moon, PanelLeftClose, PanelLeftOpen, Settings, Sun } from "lucide-react"
+import { Bot, Database, GitBranch, LayoutDashboard, Moon, PanelLeftClose, PanelLeftOpen, Settings, Sun, Video } from "lucide-react"
 import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { apiClient, supabase, type Api } from "./api"
@@ -79,12 +79,12 @@ export function WorkspaceShell() {
     localStorage.setItem("klados-org", id)
     localStorage.removeItem("klados-project")
     setSelection({ org: id, project: null })
-    if (pathname.startsWith("/tasks/") || pathname.startsWith("/context/")) void navigate("/overview")
+    if (pathname.startsWith("/tasks/") || pathname.startsWith("/context/") || pathname.startsWith("/calls/")) void navigate("/overview")
   }
   function selectProject(id: string) {
     localStorage.setItem("klados-project", id)
     setSelection({ org: orgId ?? null, project: id })
-    if (pathname.startsWith("/tasks/") || pathname.startsWith("/context/")) void navigate("/overview")
+    if (pathname.startsWith("/tasks/") || pathname.startsWith("/context/") || pathname.startsWith("/calls/")) void navigate("/overview")
   }
   const taskPath = query("/tasks", { organizationId: orgId, projectId: project?.id, limit: 4 })
   const railTasks = useQuery({ queryKey: ["tasks", taskPath, "rail"], queryFn: () => api.get<Page<Task>>(taskPath), enabled: Boolean(orgId) })
@@ -128,6 +128,7 @@ export function WorkspaceShell() {
         </div>
         <nav aria-label="Workspace">
           <NavLink className="rail-link" to="/overview"><LayoutDashboard size={16} /><span>Overview</span></NavLink>
+          <NavLink className="rail-link" to="/calls"><Video size={16} /><span>Calls</span></NavLink>
           <NavLink className="rail-link" to="/context"><Database size={16} /><span>Context explorer</span></NavLink>
           <NavLink className="rail-link" to="/agents"><Bot size={16} /><span>Agents & runs</span></NavLink>
         </nav>

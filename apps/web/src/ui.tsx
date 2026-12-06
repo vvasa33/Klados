@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { AlertCircle, ArrowUpRight, Inbox, LoaderCircle } from "lucide-react"
 import type { FormEvent, ReactNode } from "react"
 import { Button } from "../components/ui/button"
-import { label, safeLink } from "./routes"
+import { Link } from "react-router-dom"
+import { date, label, safeLink } from "./routes"
 import type { Source } from "./types"
 
 export { Button }
@@ -55,7 +56,9 @@ export function SourceLinks({ source }: { source?: Source | null }) {
     {source?.intelligence?.evidence?.slice(0, 3).map((evidence, index) => {
       const href = safeLink(evidence.url)
       return <div className="quote" key={index}><p>{evidence.quote}</p>
-        {href && <a className="text-link" href={href} target="_blank" rel="noreferrer">{evidence.author || "Original message"} <ArrowUpRight size={13} /></a>}
+        {source?.meetCallId ? <Link className="text-link" to={`/calls/${encodeURIComponent(source.meetCallId)}`}>
+          {evidence.author || "Call transcript"} · {date(evidence.occurredAt)}
+        </Link> : href && <a className="text-link" href={href} target="_blank" rel="noreferrer">{evidence.author || "Original message"} <ArrowUpRight size={13} /></a>}
       </div>
     })}
     {source?.run_id && <p>Agent run <code>{source.run_id}</code></p>}

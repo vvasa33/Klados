@@ -197,3 +197,6 @@ td small, .simple-row small { display: block; }
 .github-setup > * + * { margin-top: 10px; }
 .project-management { padding: 8px 0 12px; }
 .project-management summary { color: var(--text); font-weight: 700; }
+
+.consent { display: flex; align-items: flex-start; gap: .6rem; }
+.consent input { flex: 0 0 auto; width: auto; margin-top: .25rem; }

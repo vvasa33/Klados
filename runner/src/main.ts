@@ -1,6 +1,7 @@
 import { execute, type Claim } from "./execute.js"
 
 import { runIntelligence } from "./intelligence.js"
+import { runMeet } from "./meet.js"
 import { runGraphify } from "./github.js"
 
 function required(name: string) {
@@ -10,12 +11,13 @@ function required(name: string) {
 }
 
 function callback(base: URL, runId: string, credential: string, previewHeaders: Record<string, string>) {
-  const route = credential.startsWith("ki1.") ? "intelligence" : credential.startsWith("gg1.") ? "github-refresh" : "agent-runs"
+  const route = credential.startsWith("ki1.") ? "intelligence" : credential.startsWith("gg1.") ? "github-refresh" :
+    credential.startsWith("kc1.") ? "meet-extraction" : "agent-runs"
   return async (action: "claim" | "finish", body: object) => {
     const response = await fetch(new URL(`/internal/${route}/${runId}/${action}`, base), {
       method: "POST",
       headers: { ...previewHeaders, Authorization: `Bearer ${credential}`, "Content-Type": "application/json" },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(5000), redirect: "error",
+      body: JSON.stringify(body), signal: AbortSignal.timeout(route === "meet-extraction" ? 25000 : 5000), redirect: "error",
     })
     if (!response.ok) throw new Error(`${action} rejected (${response.status})`)
     return response.json()
@@ -36,6 +38,7 @@ async function main() {
   const send = callback(base, runId, credential, previewHeaders)
   if (credential.startsWith("ki1.")) return runIntelligence(send)
   if (credential.startsWith("gg1.")) return runGraphify(send)
+  if (credential.startsWith("kc1.")) return runMeet(send)
   const executionId = `${required("KLADOS_JOB_RESOURCE")}/executions/${required("CLOUD_RUN_EXECUTION")}`
   const claim: Claim = await send("claim", { executionId })
   const outcome = await execute(base, claim, previewHeaders)

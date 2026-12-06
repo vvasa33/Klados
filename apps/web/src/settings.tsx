@@ -97,7 +97,7 @@ function ProjectIntegrations() {
   const action = useAction()
   const setup = useQuery({
     queryKey: ["github-setup", scope],
-    queryFn: () => api.post<{ installationIds: number[]; installEnabled: boolean }>("/github/setup", scope),
+    queryFn: () => api.post<{ installationIds: number[]; installEnabled: boolean; graphEnabled: boolean }>("/github/setup", scope),
     enabled: manager && Boolean(project),
   })
   const [parameters, setParameters] = useSearchParams()
@@ -108,6 +108,8 @@ function ProjectIntegrations() {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState("")
   const [linked, setLinked] = useState("")
+  const [removed, setRemoved] = useState("")
+  const [confirmRemoval, setConfirmRemoval] = useState<string | null>(null)
   const connected = new Set(repos.data?.items.map(({ repository_id }) => repository_id))
   const visible = available.filter(({ full_name }) => full_name.toLowerCase().includes(search.trim().toLowerCase()))
   async function discover(installationId: number, pageNumber: number) {
@@ -148,11 +150,21 @@ function ProjectIntegrations() {
           <div className="github-target"><GitBranch size={17} /><div><small>Connecting to project</small><strong>{project.name}</strong></div></div>
           <QueryState query={repos}>{repos.data?.items.map((repo) =>
             <article className="evidence" key={repo.id}><strong>{repo.repository}</strong><p className="muted">
-              {repo.snapshot_revision ? `Snapshot ${repo.snapshot_revision.slice(0, 12)}` : "No snapshot"} · {repo.desired_revision && repo.desired_revision === repo.snapshot_revision ? "Current" : "Refresh pending"}</p>
+              {repo.snapshot_revision ? `Snapshot ${repo.snapshot_revision.slice(0, 12)}` : "No snapshot"} · {repo.desired_revision && repo.desired_revision === repo.snapshot_revision ? "Current" : setup.data?.graphEnabled === false ? "Graph refresh unavailable" : "Refresh pending"}</p>
               {repo.graph_error && <ErrorNote error={new Error(repo.graph_error)} />}
-              {manager && <div className="actions"><Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(() => api.mcp("refresh_github_graph", { ...scope, repositoryId: repo.id }))}>Refresh graph</Button>
-                <Button variant="ghost" disabled={action.isPending} onClick={() => action.mutate(() => api.post("/github/disconnect", { ...scope, repositoryId: repo.id }))}>Disconnect</Button></div>}
+              {manager && (confirmRemoval === repo.id ? <div className="notice danger"><div>
+                <p>Remove {repo.repository} from {project.name}? Klados will stop importing new activity. Existing context and snapshots stay in the project.</p>
+                <div className="actions"><Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(
+                  () => api.post("/github/disconnect", { ...scope, repositoryId: repo.id }),
+                  { onSuccess: () => { setConfirmRemoval(null); setLinked(""); setRemoved(repo.repository) } },
+                )}>Remove repository</Button>
+                  <Button variant="ghost" disabled={action.isPending} onClick={() => setConfirmRemoval(null)}>Cancel</Button></div>
+              </div></div> : <div className="actions">
+                {setup.data?.graphEnabled !== false && <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(() => api.mcp("refresh_github_graph", { ...scope, repositoryId: repo.id }))}>Refresh graph</Button>}
+                <Button variant="ghost" disabled={action.isPending} onClick={() => setConfirmRemoval(repo.id)}>Remove from project…</Button>
+              </div>)}
             </article>)}</QueryState>
+          {removed && <p className="notice" role="status">{removed} was removed from {project.name}.</p>}
           {manager && <QueryState query={setup}><div className="github-setup">
             <h3>{installation ? "Choose a repository" : "Connect a repository"}</h3>
             {setup.data?.installationIds.length === 1 && !installation && <Button disabled={action.isPending} onClick={() => action.mutate(() => discover(setup.data!.installationIds[0]!, 1))}>
@@ -163,6 +175,7 @@ function ProjectIntegrations() {
                 <option value="" disabled>Choose installation</option>{setup.data?.installationIds.map((id) => <option key={id} value={id}>Installation {id}</option>)}
               </select></Field><Button type="submit" variant="outline">Browse repositories</Button>
             </Form>}
+            {!setup.data?.installationIds.length && setup.data?.installEnabled && <p>Authorize selected repositories on GitHub, then ask your Klados operator to link the installation to this organization.</p>}
             {setup.data?.installEnabled ? <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(async () => {
               const state = crypto.randomUUID()
               const { url } = await api.post<{ url: string }>("/github/install", { ...scope, state })
@@ -171,7 +184,8 @@ function ProjectIntegrations() {
               sessionStorage.setItem("klados-github-install", JSON.stringify([organizationId, project.id, state]))
               location.assign(target)
             })}><Github size={15} /> Authorize on GitHub <ArrowRight size={15} /></Button>
-              : !setup.data?.installationIds.length && <p className="notice">A Klados operator needs to configure the GitHub App before you can connect repositories.</p>}
+              : !setup.data?.installationIds.length && <div className="notice"><div><p>GitHub setup is unavailable. Ask a Klados operator to finish configuring the GitHub App, then check again.</p>
+                <Button variant="outline" disabled={setup.isFetching} onClick={() => { void setup.refetch() }}>Check setup again</Button></div></div>}
             {installNotice && <p className="notice" role="status">{installNotice}</p>}
             <ErrorNote error={installError} />
             {linked && <p className="notice" role="status"><Check size={16} /> {linked} is linked to {project.name}.</p>}
@@ -181,7 +195,7 @@ function ProjectIntegrations() {
                 <strong>{full_name}</strong>
                 {connected.has(id) ? <Badge value="connected" /> : <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(
                   () => api.post("/github/connect", { ...scope, installationId: installation, githubRepositoryId: id }),
-                  { onSuccess: () => setLinked(full_name) },
+                  { onSuccess: () => { setLinked(full_name); setRemoved("") } },
                 )}>Connect<span className="sr-only"> {full_name}</span></Button>}
               </li>)}</ul> : <Empty>{available.length ? "No repositories match this filter." : "GitHub returned no repositories. Review the app’s repository access."}</Empty>}
               <div className="actions">

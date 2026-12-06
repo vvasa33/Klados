@@ -41,7 +41,7 @@ test("GitHub signed delivery, coalesced snapshots, employee lookup and revocatio
   process.env.GITHUB_APP_SLUG = "klados-dev"
   const setup = await request("/github/setup", scope, "alice-token")
   assert.equal(setup.status, 201)
-  assert.deepEqual(await setup.json(), { installationIds: [42], installEnabled: true })
+  assert.deepEqual(await setup.json(), { installationIds: [42], installEnabled: true, graphEnabled: true })
   assert.equal((await request("/github/setup", scope, "bob-token")).status, 403)
   const otherSetup = await request("/github/setup", { organizationId: fixtures.other, projectId: fixtures.otherProject }, "carol-token")
   assert.notEqual(otherSetup.status, 500)
@@ -116,7 +116,17 @@ test("GitHub signed delivery, coalesced snapshots, employee lookup and revocatio
   head = first // A force push can make a previously imported revision current again.
   assert.equal((await delivery("push", { ref: "refs/heads/main", after: first })).status, 200)
   assert.equal((await finish(2)).status, 201)
-  assert.equal((await invoke<{ stale: boolean }>(colleague, "search_structural_context", { ...query, sourceRevision: first })).stale, false)
+  const pinned = await invoke<{ stale: boolean; snapshot: { id: string } }>(colleague, "search_structural_context", { ...query, sourceRevision: first })
+  assert.equal(pinned.stale, false)
+  assert.equal((await request("/github/disconnect", lookup, "bob-token")).status, 403)
+  assert.equal((await request("/github/disconnect", { ...lookup, repositoryId: randomUUID() }, "alice-token")).status, 404)
+  assert.equal((await request("/github/disconnect", lookup, "alice-token")).status, 201)
+  await deny(colleague, "get_github_repository", lookup, 404)
+  const historical = await invoke<{ snapshot: { revision: string } }>(colleague, "get_structural_entity", {
+    ...scope, repository: remote.full_name, graphId: pinned.snapshot.id, entityId: "auth",
+  })
+  assert.equal(historical.snapshot.revision, first)
+  assert.equal((await request("/github/connect", connection, "alice-token")).status, 201)
   assert.equal((await delivery("installation_repositories", { action: "removed", repositories_removed: [{ id: remote.id }] })).status, 200)
   await deny(colleague, "get_github_repository", lookup, 404)
   assert.equal((await claim(1)).status, 404)

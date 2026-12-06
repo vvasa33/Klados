@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto"
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common"
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common"
 import { waitUntil } from "@vercel/functions"
 import { z } from "zod"
 import type { Principal } from "../auth/auth.guard"
@@ -64,7 +64,7 @@ export class GitHubService {
     const request = parse(projectScope, input)
     await this.manager(principal, request)
     return { installationIds: organizationInstallations(request.organizationId),
-      installEnabled: /^[a-z0-9-]+$/.test(process.env.GITHUB_APP_SLUG ?? "") }
+      installEnabled: /^[a-z0-9-]+$/.test(process.env.GITHUB_APP_SLUG ?? ""), graphEnabled: this.graphEnabled() }
   }
 
   async install(principal: Principal, input: unknown) {
@@ -145,10 +145,12 @@ export class GitHubService {
   async disconnect(principal: Principal, input: unknown) {
     const request = parse(repositoryScope, input)
     await this.manager(principal, request)
-    const { error } = await this.runtime.database().from("github_repositories")
+    const { data, error } = await this.runtime.database().from("github_repositories")
       .update({ active: false, run_id: null, run_revision: null, run_deadline: null })
       .eq("id", request.repositoryId).eq("organization_id", request.organizationId).eq("project_id", request.projectId)
+      .select("id").maybeSingle()
     checkData(error)
+    if (!data) throw new NotFoundException("Repository connection not found")
     return { disconnected: true }
   }
 
@@ -156,6 +158,7 @@ export class GitHubService {
     const request = parse(repositoryScope, input)
     await this.manager(principal, request)
     await this.lookup(principal, request)
+    if (!this.graphEnabled()) throw new ServiceUnavailableException("Graph refresh is not configured for this deployment")
     const db = this.runtime.database()
     const { data: repo, error } = await db.from("github_repositories").select("*")
       .eq("id", request.repositoryId).eq("active", true).single<Repository>()
@@ -218,7 +221,7 @@ export class GitHubService {
     const { data, error } = await db.rpc("ingest_github_delivery", params)
     checkData(error)
     if (data) await this.scheduleDispatch(data, true)
-    if (projectId) await this.intelligence.schedule(projectId, 8000)
+    if (projectId && this.graphEnabled()) await this.intelligence.schedule(projectId, 8000)
     return { accepted: true }
   }
 
@@ -274,7 +277,13 @@ export class GitHubService {
     else await launch
   }
 
+  private graphEnabled() {
+    return process.env.VERCEL_ENV !== "production"
+      || (this.runtime.currentProvider() === "google-cloud" && !!process.env.EXECUTION_SIGNING_SECRET)
+  }
+
   private async dispatch(repositoryId: string, verifyHead = false) {
+    if (!this.graphEnabled()) return
     const db = this.runtime.database()
     if (verifyHead) {
       const { data: repo, error } = await db.from("github_repositories").select("*")

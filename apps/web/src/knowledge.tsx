@@ -4,7 +4,8 @@ import { useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { date, query } from "./routes"
 import type { Brief, ContextRecord, Entity, GraphNode, GraphSnapshot, Page, Repository, Task } from "./types"
-import { Badge, Button, Empty, Field, Form, Heading, QueryState, Section, SourceLinks, value } from "./ui"
+import { Person } from "./person"
+import { Badge, Button, Empty, Field, Form, Heading, QueryState, Section, SourceLinks, sourceKind, value } from "./ui"
 import { GithubMark, Named, SlackMark } from "./logo"
 import { memberName, useWorkspace } from "./workspace"
 
@@ -15,10 +16,11 @@ function SourceName({ type }: { type: string }) {
 }
 
 function sourceType(item: ContextRecord) {
-  if (item.source.github) return "GitHub"
-  if (item.source.intelligence?.evidence?.some((entry) => (entry as { source?: string }).source === "slack")) return "Slack"
+  const kind = sourceKind(item.source)
+  if (kind === "github") return "GitHub"
+  if (kind === "slack") return "Slack"
+  if (kind === "agent") return "Agent"
   if (item.source.intelligence) return "Extracted"
-  if (item.source.run_id) return "Agent"
   return "Project"
 }
 
@@ -62,7 +64,7 @@ export function ContextDetail() {
   const related = useQuery({ queryKey: ["context-related", contextId], queryFn: () => api.get<{ tasks: Pick<Task, "id" | "title" | "status">[]; context: Pick<ContextRecord, "id" | "title">[] }>(`/context/${contextId}/related`), enabled: Boolean(record.data) })
   const item = record.data
   return <><Link to="/context" className="text-link">Context explorer</Link><QueryState query={record}>{item && <>
-    <Heading title={item.title} description={`${sourceType(item)} · ${memberName(members, item.author_user_id)} · ${date(item.created_at)}`}><Badge value={item.type} /></Heading>
+    <Heading title={item.title} description={<><SourceName type={sourceType(item)} /> · <Person name={memberName(members, item.author_user_id)} /> · {date(item.created_at)}</>}><Badge value={item.type} /></Heading>
     <div className="detail-grid"><div className="stack"><Section title="Content"><p className="body-copy">{item.content}</p></Section>
       <Section title="Source provenance"><SourceLinks source={item.source} />{!Object.keys(item.source).length && <p className="muted">No external source recorded.</p>}</Section>
       {item.source.structural && org && <StructureExplorer projectId={item.project_id} initial={item.source.structural} />}

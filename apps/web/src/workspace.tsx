@@ -8,6 +8,7 @@ import { previewClient, previewSession } from "./preview"
 import { invitationCode, query } from "./routes"
 import type { Member, Org, Page, Project, Task } from "./types"
 import { GithubMark, Logo } from "./logo"
+import { Person } from "./person"
 import { Button, ErrorNote, Field, Form, Loading, value } from "./ui"
 
 type Workspace = { api: Api; session: Session; org?: Org; project?: Project; projects: Project[]; members: Member[]; selectOrganization(id: string): void; selectProject(id: string): void }
@@ -25,10 +26,7 @@ export function TaskNote({ task, members, project }: { task: Task; members: Memb
   return <small className="task-note">
     <span className="note-line">
       {project && <span>{project}</span>}
-      {ids.map((id) => {
-        const name = memberName(members, id)
-        return <span className="person" key={id}><span className={`avatar a${id.length % 3}`}>{name.slice(0, 1).toUpperCase()}</span>{name}</span>
-      })}
+      {ids.map((id) => <Person key={id} name={memberName(members, id)} />)}
     </span>
     {task.branch && <span className="branch"><span className="mark" style={{ width: 12, height: 12 }}><GitBranch size={12} /></span>{task.branch}</span>}
   </small>

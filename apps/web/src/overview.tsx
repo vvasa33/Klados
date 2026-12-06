@@ -6,7 +6,7 @@ import { RunList } from "./agents"
 import { activeRuns, date, query } from "./routes"
 import { TaskRows } from "./tasks"
 import type { ContextRecord, Page, Repository, Run, Slack, Task } from "./types"
-import { Badge, Empty, Heading, QueryState, Section, SourceMark } from "./ui"
+import { Badge, Button, Empty, Heading, QueryState, Section, SourceMark } from "./ui"
 import { useWorkspace } from "./workspace"
 
 export function Overview() {
@@ -27,8 +27,9 @@ export function Overview() {
   const active = runs.data?.items.filter(({ status }) => activeRuns.includes(status)) ?? []
   function count<T>(data?: Page<T>) { return data ? `${data.items.length}${data.nextOffset == null ? "" : "+"}` : "—" }
   return <>
-    <Heading title="Overview" description={project ? `Review what's moving in ${project.name}.` : "Review work across the organization."} />
-    <p><Link className="quiet" to="/tasks">Open task queue</Link></p>
+    <Heading title="Overview" description={project ? `Review what's moving in ${project.name}.` : "Review work across the organization."}>
+      <Button asChild variant="outline"><Link to="/tasks">Open task queue</Link></Button>
+    </Heading>
     {!project && org?.role !== "member" && <p className="lede">Create a project to connect work to its evidence. <Link className="quiet" to="/projects">Set up a project</Link></p>}
     <ul className="status-lines" aria-label="Workspace status">
       <li className="boxed"><Link to="/tasks?status=proposed"><ClipboardCheck size={16} /> Pending approvals <span>{count(proposals.data)}</span></Link></li>

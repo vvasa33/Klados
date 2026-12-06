@@ -1,4 +1,7 @@
-import { ArrowDown, ArrowRight, Check, CircleCheck, FileText, GitBranch, GitPullRequest, Pause, Play, Workflow } from "lucide-react"
+import { Glass } from "glisse"
+import { LandingStory } from "./landing-story"
+import { Button } from "../components/ui/button"
+import { ArrowDown, ArrowRight, Check, CircleCheck, FileText, GitPullRequest, Pause, Play, Workflow } from "lucide-react"
 import { useState } from "react"
 import { Link } from "react-router-dom"
 import { GithubMark, Logo, Named, SlackMark } from "./logo"
@@ -11,51 +14,6 @@ const clients = [
   { name: "Cursor", mark: "/client-marks/cursor.svg" },
 ]
 
-function Story() {
-  const [paused, setPaused] = useState(false)
-  return <section className="landing-story" aria-labelledby="landing-story-title">
-    <header className="story-header">
-      <h2 id="landing-story-title"><Named logo={<Logo size={20} />}>From Slack to merge</Named></h2>
-      <button type="button" className="story-control" aria-label={paused ? "Play workflow demo" : "Pause workflow demo"}
-        onClick={() => setPaused(!paused)}>
-        {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
-      </button>
-    </header>
-    <ol className="story-thread" role="list" data-paused={paused}>
-      <li className="story-step">
-        <SlackMark size={17} />
-        <div><strong>Edward in Slack</strong><p>Sign-in fails after key rotation.</p></div>
-      </li>
-      <li className="story-step">
-        <Logo size={17} />
-        <div><strong>Klados</strong><p>I found the report and the decision behind the rotation.</p></div>
-      </li>
-      <li className="story-step">
-        <FileText size={17} aria-hidden="true" />
-        <div>
-          <strong>Shared context</strong>
-          <div className="story-evidence">
-            <div><strong>#auth thread</strong><p>Sign-in fails after rotation.</p></div>
-            <div><strong>Rotation decision</strong><p>Leave the session store untouched.</p></div>
-          </div>
-        </div>
-      </li>
-      <li className="story-step">
-        <CircleCheck size={17} aria-hidden="true" />
-        <div><strong>Klados creates a plan</strong><p>Edward approves checks in staging.</p></div>
-      </li>
-      <li className="story-step">
-        <GitBranch size={17} aria-hidden="true" />
-        <div><strong>Implementation runs</strong><p>Checks run on <code>feat/rotation-check</code>.</p></div>
-      </li>
-      <li className="story-step story-result">
-        <GitPullRequest size={17} aria-hidden="true" />
-        <div><strong>Back to Edward</strong><p>Staging passed. Ready for you to merge.</p></div>
-      </li>
-    </ol>
-  </section>
-}
-
 function WorkflowFeatures() {
   return <section className="landing-workflow" id="how-it-works" aria-labelledby="landing-workflow-title">
     <div className="landing-width workflow-layout">
@@ -63,19 +21,21 @@ function WorkflowFeatures() {
         <h2 id="landing-workflow-title">From evidence to execution</h2>
         <p>Give agents the context to do the work and give reviewers the evidence to decide what ships.</p>
       </header>
-      <div className="workflow-square">
+      <Glass variant="regular" className="workflow-square">
         <article className="workflow-feature workflow-context">
           <FileText size={22} aria-hidden="true" />
           <h3>Shared context</h3>
           <p>Keep decisions, findings, and original sources attached to the work they inform.</p>
-          <figure>
-            <figcaption>Example task brief</figcaption>
-            <img src="/landing/task-evidence.webp" alt="The Klados task brief links a GitHub decision and the original Slack conversation."
-              width={780} height={491} loading="lazy" />
-          </figure>
-          <div className="workflow-sources">
-            <Named logo={<SlackMark size={16} />}>Slack</Named>
-            <Named logo={<GithubMark size={16} />}>GitHub</Named>
+          <div className="workflow-evidence">
+            <figure>
+              <figcaption>Example task brief</figcaption>
+              <img src="/landing/task-evidence.webp" alt="The Klados task brief links a GitHub decision and the original Slack conversation."
+                width={780} height={491} loading="lazy" />
+            </figure>
+            <div className="workflow-sources">
+              <Named logo={<SlackMark size={16} />}>Slack</Named>
+              <Named logo={<GithubMark size={16} />}>GitHub</Named>
+            </div>
           </div>
         </article>
         <article className="workflow-feature workflow-review">
@@ -96,20 +56,27 @@ function WorkflowFeatures() {
             <code>TokenVerifier</code><span><ArrowDown size={13} aria-hidden="true" /> uses</span><code>SessionStore</code>
           </div>
         </article>
-      </div>
+      </Glass>
     </div>
   </section>
 }
 
 function ClientBar() {
+  const [paused, setPaused] = useState(false)
   return <section className="landing-width client-marquee" aria-labelledby="landing-clients-title">
     <div className="marquee-label">
       <h2 id="landing-clients-title">Use the coding client you already have</h2>
-      <a href={repository + "#connect-your-editor"}>Read the setup guide <ArrowRight size={15} aria-hidden="true" /></a>
+      <div className="marquee-actions">
+        <a href={repository + "#connect-your-editor"}>Read the setup guide <ArrowRight size={15} aria-hidden="true" /></a>
+        <Button variant="ghost" className="icon-button marquee-control" aria-controls="client-logo-track"
+          aria-label={paused ? "Play client logos" : "Pause client logos"} onClick={() => setPaused((current) => !current)}>
+          {paused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
+        </Button>
+      </div>
     </div>
-    <div className="marquee">
+    <Glass variant="regular" className="marquee">
       <div className="marquee-window">
-        <div className="marquee-track">
+        <div className="marquee-track" id="client-logo-track" data-paused={paused}>
           {[0, 1].map((copy) => <div className="marquee-group" key={copy} aria-hidden={copy === 1}>
             {[0, 1, 2].map((set) => <ul className="marquee-set" key={set} role="list" aria-hidden={set > 0}>
               {clients.map(({ name, mark }) => <li key={name}>
@@ -119,12 +86,12 @@ function ClientBar() {
           </div>)}
         </div>
       </div>
-    </div>
+    </Glass>
   </section>
 }
 
 export function Landing() {
-  return <div className="landing" id="top">
+  return <div className="landing" id="top" data-theme="dark" data-glisse-refraction="off">
     <a className="skip" href="#landing-main">Skip to content</a>
     <header className="landing-header">
       <div className="landing-width landing-nav">
@@ -132,7 +99,7 @@ export function Landing() {
         <nav aria-label="Main navigation">
           <a href="#how-it-works">How it works</a>
           <a href={repository}><Named logo={<GithubMark size={16} />}>GitHub</Named></a>
-          <Link to="/overview" className="landing-sign-in">Sign in</Link>
+          <Button asChild variant="outline"><Link to="/overview" className="landing-sign-in">Sign in</Link></Button>
         </nav>
       </div>
     </header>
@@ -142,23 +109,23 @@ export function Landing() {
           <h1>Give coding agents <span>the whole picture.</span></h1>
           <p>Share project decisions, tasks, and code dependencies with your agents. Your team decides what ships.</p>
           <div className="landing-actions">
-            <Link to="/overview" className="landing-primary">Sign in <ArrowRight size={17} aria-hidden="true" /></Link>
-            <a href="#how-it-works" className="landing-secondary">How it works</a>
+            <Button asChild><Link to="/overview" className="landing-primary">Sign in <ArrowRight size={17} aria-hidden="true" /></Link></Button>
+            <Button asChild variant="outline"><a href="#how-it-works" className="landing-secondary">How it works</a></Button>
           </div>
         </div>
-        <Story />
+        <LandingStory />
       </section>
       <WorkflowFeatures />
       <ClientBar />
-      <section className="landing-width landing-start" id="get-started" aria-labelledby="landing-start-title">
+      <Glass variant="regular" role="region" className="landing-width landing-start" id="get-started" aria-labelledby="landing-start-title">
         <div>
           <h2 id="landing-start-title">Get started with Klados</h2>
           <p>Sign in to open your team’s workspace.</p>
         </div>
         <div className="landing-actions">
-          <Link to="/overview" className="landing-primary">Sign in <ArrowRight size={17} aria-hidden="true" /></Link>
+          <Button asChild><Link to="/overview" className="landing-primary">Sign in <ArrowRight size={17} aria-hidden="true" /></Link></Button>
         </div>
-      </section>
+      </Glass>
     </main>
     <footer className="landing-footer">
       <div className="landing-width">

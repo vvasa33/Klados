@@ -1,3 +1,4 @@
+import { Input, Select } from "../components/ui/fields"
 import { useQuery } from "@tanstack/react-query"
 import { GitBranch, Search } from "lucide-react"
 import { useState } from "react"
@@ -40,11 +41,11 @@ export function ContextExplorer() {
       setOffset(0)
       update(params)
     }}>
-      <div className="toolbar"><Field label="Search context"><input name="q" defaultValue={filters.get("q") ?? ""} placeholder="Search by keyword" /></Field>
-        <Field label="Project"><select name="project" defaultValue={projectId ?? ""}><option value="">All projects</option>{projects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></Field>
-        <Field label="Type"><select name="type" defaultValue={filters.get("type") ?? ""}><option value="">All types</option>{["decision", "finding", "requirement", "documentation", "feedback"].map((type) => <option key={type}>{type}</option>)}</select></Field>
-        <Field label="Source"><select name="source" defaultValue={filters.get("source") ?? ""}><option value="">All sources</option><option value="github">GitHub</option><option value="slack">Slack</option><option value="agent">Agent</option></select></Field>
-        <Field label="Author"><select name="author" defaultValue={filters.get("author") ?? ""}><option value="">Any author</option>{members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</select></Field>
+      <div className="toolbar"><Field label="Search context"><Input name="q" defaultValue={filters.get("q") ?? ""} placeholder="Search by keyword" /></Field>
+        <Field label="Project"><Select name="project" defaultValue={projectId ?? ""}><option value="">All projects</option>{projects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</Select></Field>
+        <Field label="Type"><Select name="type" defaultValue={filters.get("type") ?? ""}><option value="">All types</option>{["decision", "finding", "requirement", "documentation", "feedback"].map((type) => <option key={type}>{type}</option>)}</Select></Field>
+        <Field label="Source"><Select name="source" defaultValue={filters.get("source") ?? ""}><option value="">All sources</option><option value="github">GitHub</option><option value="slack">Slack</option><option value="agent">Agent</option></Select></Field>
+        <Field label="Author"><Select name="author" defaultValue={filters.get("author") ?? ""}><option value="">Any author</option>{members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</Select></Field>
         <Button type="submit"><Search size={15} /> Search</Button>
       </div>
     </Form>
@@ -93,16 +94,16 @@ function StructureExplorer({ projectId, initial }: { projectId?: string; initial
     if (initial && !value(data, "q")) setKey({ ...initial, repository })
     else setSearch({ repository, q: value(data, "q") })
   }}>
-    <div className="two"><Field label="Repository (owner/name)"><input name="repository" list={`repos-${scope.projectId}`} required />
+    <div className="two"><Field label="Repository (owner/name)"><Input name="repository" list={`repos-${scope.projectId}`} required />
       <datalist id={`repos-${scope.projectId}`}>{repositoryList.map(({ id, repository }) => <option key={id} value={repository} />)}</datalist></Field>
-      <Field label="Entity or source path"><input name="q" required={!initial} /></Field></div>
+      <Field label="Entity or source path"><Input name="q" required={!initial} /></Field></div>
     <Button type="submit" variant="outline"><GitBranch size={15} /> {initial ? "Find entity" : "Search structure"}</Button>
   </Form>
   {search && <QueryState query={graph}>{graph.data && <>
     <p className="muted">Revision <code>{graph.data.snapshot.revision.slice(0, 12)}</code> · {graph.data.stale === null ? "Freshness unknown" : graph.data.stale ? "Stale" : "Current"}</p>
-    {graph.data.items.length ? graph.data.items.map((node) => <button className="simple-row selectable" key={node.id} onClick={() => setKey({ repository: search.repository, graphId: graph.data!.snapshot.id, entityId: node.id })}>
+    {graph.data.items.length ? graph.data.items.map((node) => <Button variant="outline" className="simple-row selectable" key={node.id} onClick={() => setKey({ repository: search.repository, graphId: graph.data!.snapshot.id, entityId: node.id })}>
       <div><strong>{node.label}</strong><small>{node.source_file}</small></div>
-    </button>) : <Empty>No matching entities.</Empty>}
+    </Button>) : <Empty>No matching entities.</Empty>}
   </>}</QueryState>}
   {key && <QueryState query={entity}>{entity.data && <RelationshipView entity={entity.data} onSelect={(node) => setKey({ ...key, entityId: node.id })} />}</QueryState>}
   </Section>
@@ -111,7 +112,7 @@ function StructureExplorer({ projectId, initial }: { projectId?: string; initial
 export function RelationshipView({ entity, onSelect }: { entity: NonNullable<Brief["structural"]>; onSelect?: (node: GraphNode) => void }) {
   return <div className="evidence"><h3>{entity.entity.label}</h3><small>{entity.entity.source_file} · {entity.snapshot.revision.slice(0, 12)}</small>
     <ul className="relationships">{entity.relationships.map((relation, index) => <li key={index}>
-      <Badge value={relation.relation} />{relation.entity && onSelect ? <button className="text-link" onClick={() => onSelect(relation.entity!)}>{relation.entity.label}</button> : relation.entity?.label}
+      <Badge value={relation.relation} />{relation.entity && onSelect ? <Button variant="ghost" className="text-link" onClick={() => onSelect(relation.entity!)}>{relation.entity.label}</Button> : relation.entity?.label}
     </li>)}</ul>
     {entity.relatedContext.map((entry) => <Link key={entry.id} className="text-link" to={`/context/${entry.id}`}>{entry.title}</Link>)}
   </div>

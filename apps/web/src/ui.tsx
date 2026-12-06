@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { AlertCircle, ArrowUpRight, Inbox, LoaderCircle } from "lucide-react"
-import type { FormEvent, ReactNode } from "react"
+import { Glass, Spinner } from "glisse"
+import { AlertCircle, ArrowUpRight, Inbox } from "lucide-react"
+import { Children, cloneElement, isValidElement, useId, type FormEvent, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { Button } from "../components/ui/button"
 import { GithubMark, SlackMark } from "./logo"
@@ -15,7 +16,7 @@ export function ErrorNote({ error }: { error: unknown }) {
   return <p className="notice danger" role="alert"><AlertCircle size={16} />{error instanceof Error ? error.message : "Something went wrong."}</p>
 }
 export function Loading() {
-  return <p className="empty" role="status"><LoaderCircle className="spin" size={17} /> Loading…</p>
+  return <p className="empty" role="status"><Spinner size="sm" aria-hidden="true" /> Loading…</p>
 }
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty"><Inbox size={18} />{children}</div>
@@ -28,10 +29,20 @@ export function Heading({ title, description, children }: { title: string; descr
 }
 export function Badge({ value }: { value: string }) { return <span className="badge" data-state={value}>{label(value)}</span> }
 export function Section({ title, action, children }: { title: ReactNode; action?: ReactNode; children: ReactNode }) {
-  return <section className="panel"><div className="panel-title"><h2>{title}</h2>{action}</div>{children}</section>
+  return <section className="panel"><Glass variant="regular" className="section-glass">
+    <div className="panel-title"><h2>{title}</h2>{action}</div>{children}
+  </Glass></section>
 }
 export function Field({ label: name, children }: { label: string; children: ReactNode }) {
-  return <label className="field"><span>{name}</span>{children}</label>
+  const id = useId()
+  const [input, ...support] = Children.toArray(children)
+  if (!isValidElement<{ id?: string }>(input)) return null
+  const controlId = input.props.id ?? id
+  return <div className="field">
+    <label htmlFor={controlId}>{name}</label>
+    {cloneElement(input, { id: controlId })}
+    {support}
+  </div>
 }
 export function useAction() {
   const cache = useQueryClient()

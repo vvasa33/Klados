@@ -1,3 +1,4 @@
+import { Input, Select, Textarea } from "../components/ui/fields"
 import { useQuery } from "@tanstack/react-query"
 import { ArrowLeft, CircleCheck, ListFilter, Play } from "lucide-react"
 import { useState } from "react"
@@ -12,7 +13,7 @@ import { RelationshipView } from "./knowledge"
 
 export function TaskRows({ items }: { items: Task[] }) {
   const { members, projects } = useWorkspace()
-  return items.length ? <div className="rows">{items.map((task) => <Link className="simple-row row-link" to={`/tasks/${task.id}`} key={task.id}>
+  return items.length ? <div className="rows task-list">{items.map((task) => <Link className="simple-row row-link" to={`/tasks/${task.id}`} key={task.id}>
     <div><strong>{task.title}</strong><TaskNote task={task} members={members} project={projects.find(({ id }) => id === task.project_id)?.name ?? "Project"} /></div>
     <span className="row-meta"><Badge value={task.priority} /><Badge value={task.status} /><small className="numeric">{date(task.updated_at)}</small></span>
   </Link>)}</div> : <Empty>No tasks match these filters.</Empty>
@@ -39,19 +40,19 @@ export function TaskQueue() {
     </Heading>
     <div className="toolbar" aria-label="Task filters">
       <ListFilter size={17} aria-hidden />
-      <Field label="Project"><select value={currentProject ?? ""} onChange={(event) => set("project", event.target.value)}>
+      <Field label="Project"><Select value={currentProject ?? ""} onValueChange={(next) => set("project", next)}>
         <option value="">All projects</option>{projects.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-      </select></Field>
-      <Field label="Status"><select value={filters.get("status") ?? ""} onChange={(event) => set("status", event.target.value)}>
+      </Select></Field>
+      <Field label="Status"><Select value={filters.get("status") ?? ""} onValueChange={(next) => set("status", next)}>
         <option value="">All statuses</option>{taskStatuses.map((status) => <option key={status} value={status}>{label(status)}</option>)}
-      </select></Field>
-      <Field label="Priority"><select value={filters.get("priority") ?? ""} onChange={(event) => set("priority", event.target.value)}>
+      </Select></Field>
+      <Field label="Priority"><Select value={filters.get("priority") ?? ""} onValueChange={(next) => set("priority", next)}>
         <option value="">All priorities</option>{["low", "medium", "high", "urgent"].map((priority) => <option key={priority} value={priority}>{label(priority)}</option>)}
-      </select></Field>
-      <Field label="Assignee"><select value={filters.get("assignee") ?? ""} onChange={(event) => set("assignee", event.target.value)}>
+      </Select></Field>
+      <Field label="Assignee"><Select value={filters.get("assignee") ?? ""} onValueChange={(next) => set("assignee", next)}>
         <option value="">Everyone</option><option value="me">Assigned to me</option><option value="unassigned">Unassigned</option>
         {members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}
-      </select></Field>
+      </Select></Field>
     </div>
     <div className="panel"><QueryState query={tasks}><TaskRows items={tasks.data?.items ?? []} /></QueryState></div>
     <div className="pagination">
@@ -71,11 +72,11 @@ export function NewTask() {
       organizationId: org.organization.id, projectId: project.id, title: value(data, "title"), description: value(data, "description"),
       acceptanceCriteria: value(data, "criteria"), priority: value(data, "priority"), assignedUserId: value(data, "assignee") || null,
     })} onDone={(data) => setTaskId((data as Task).id)}>
-      <Field label="Title"><input name="title" maxLength={200} required /></Field>
-      <Field label="Objective"><textarea name="description" required /></Field>
-      <Field label="Acceptance criteria"><textarea name="criteria" required /></Field>
-      <div className="two"><Field label="Priority"><select name="priority" defaultValue="medium">{["low", "medium", "high", "urgent"].map((item) => <option key={item}>{item}</option>)}</select></Field>
-        <Field label="Assignee"><select name="assignee"><option value="">Unassigned</option>{members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</select></Field></div>
+      <Field label="Title"><Input name="title" maxLength={200} required /></Field>
+      <Field label="Objective"><Textarea name="description" required /></Field>
+      <Field label="Acceptance criteria"><Textarea name="criteria" required /></Field>
+      <div className="two"><Field label="Priority"><Select name="priority" defaultValue="medium">{["low", "medium", "high", "urgent"].map((item) => <option key={item}>{item}</option>)}</Select></Field>
+        <Field label="Assignee"><Select name="assignee"><option value="">Unassigned</option>{members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</Select></Field></div>
       <Button type="submit">Create proposal</Button>
     </Form></Section></>
 }
@@ -99,7 +100,7 @@ export function TaskDetail() {
         <div className="title-line"><h1>{data.title}</h1><Link className="icon-button" to="/tasks" aria-label="Back"><ArrowLeft size={16} /></Link></div>
         <div className="title-meta"><Badge value={data.status} /><p>Updated {date(data.updated_at)}</p></div>
       </header>
-      <div className="detail-grid"><div className="stack">
+      <div className="detail-grid task-detail-grid"><div className="stack task-brief">
         <Section title="Objective"><div className="body-copy">{data.description}</div><h3>Acceptance criteria</h3><p className="body-copy">{data.acceptance_criteria}</p></Section>
         {data.status === "proposed" && (owner || manager) && <details className="panel project-management">
           <summary>Edit proposal</summary>
@@ -107,30 +108,16 @@ export function TaskDetail() {
             title: value(form, "title"), description: value(form, "description"),
             acceptanceCriteria: value(form, "criteria"), priority: value(form, "priority"),
           })}>
-            <Field label="Title"><input name="title" defaultValue={data.title} maxLength={200} required /></Field>
-            <Field label="Objective"><textarea name="description" defaultValue={data.description} required /></Field>
-            <Field label="Acceptance criteria"><textarea name="criteria" defaultValue={data.acceptance_criteria} required /></Field>
-            <Field label="Priority"><select name="priority" defaultValue={data.priority}>{["low", "medium", "high", "urgent"].map((item) => <option key={item}>{item}</option>)}</select></Field>
+            <Field label="Title"><Input name="title" defaultValue={data.title} maxLength={200} required /></Field>
+            <Field label="Objective"><Textarea name="description" defaultValue={data.description} required /></Field>
+            <Field label="Acceptance criteria"><Textarea name="criteria" defaultValue={data.acceptance_criteria} required /></Field>
+            <Field label="Priority"><Select name="priority" defaultValue={data.priority}>{["low", "medium", "high", "urgent"].map((item) => <option key={item}>{item}</option>)}</Select></Field>
             <Button type="submit">Save proposal</Button>
           </Form>
         </details>}
         {data.result && <Section title="Submitted result"><p className="body-copy">{data.result}</p>
           {details?.recommendation?.result_by && <small className="submitted">Submitted by <Person name={memberName(members, details.recommendation.result_by)} /></small>}</Section>}
-        <Section title="Supporting context"><QueryState query={brief}>
-          {details?.context.length ? details.context.map((entry) => <article className="evidence" key={entry.id}>
-            <Link className="row-link source-title" to={`/context/${entry.id}`}><SourceMark source={entry.source} />{entry.title}</Link><p>{entry.excerpt}</p><SourceLinks source={entry.source} />
-          </article>) : <Empty>No linked evidence.</Empty>}
-          {details?.structural && <RelationshipView entity={details.structural} />}
-        </QueryState></Section>
-        <Section title="Execution history"><RunList runs={details?.runs ?? []} /></Section>
-        {["in_review", "completed"].includes(data.status) && (assigned || owner || manager) && <Section title="Recommend follow-up">
-          <Form submit={(form) => api.mcp("recommend_task_followup", { taskId, title: value(form, "title"), evidence: value(form, "evidence"), handoffUserId: value(form, "handoff") || undefined })}>
-            <Field label="Title"><input name="title" required /></Field><Field label="Supporting evidence"><textarea name="evidence" required /></Field>
-            <Field label="Suggested employee"><select name="handoff"><option value="">None</option>{members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</select></Field>
-            <Button type="submit" variant="outline">Propose follow-up</Button>
-          </Form>
-        </Section>}
-      </div><div className="stack">
+      </div><div className="stack task-action">
         <Section title="Next action">
           <dl className="facts"><dt>Priority</dt><dd><Badge value={data.priority} /></dd><dt>Assignee</dt><dd><Person name={memberName(members, data.assigned_user_id)} /></dd></dl>
           {details?.recommendation && <>
@@ -138,11 +125,11 @@ export function TaskDetail() {
             {details.recommendation.suggested_user_id && <p className="suggested"><span>Suggested:</span><Person name={memberName(members, details.recommendation.suggested_user_id)} /></p>}
           </>}
           {["proposed", "approved"].includes(data.status) && (owner || manager) && <Form submit={(form) => api.patch(`/tasks/${taskId}`, { assignedUserId: value(form, "assignee") || null })}>
-            <Field label="Change assignee"><select name="assignee" defaultValue={data.assigned_user_id ?? ""}><option value="">Unassigned</option>{members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</select></Field>
+            <Field label="Change assignee"><Select name="assignee" defaultValue={data.assigned_user_id ?? ""}><option value="">Unassigned</option>{members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</Select></Field>
             <Button variant="outline" type="submit">Save assignment</Button>
           </Form>}
           {data.status === "proposed" && canReview && <div className="actions">
-            <Button className="approve" disabled={action.isPending} onClick={() => change("approve")}><CircleCheck size={16} /> Approve task</Button>
+            <Button variant="outline" className="approve" disabled={action.isPending} onClick={() => change("approve")}><CircleCheck size={16} /> Approve task</Button>
             <Button variant="outline" disabled={action.isPending} onClick={() => change("dismiss")}>Dismiss</Button></div>}
           {data.status === "in_review" && !assigned && (owner || manager) && <Button disabled={action.isPending} onClick={() => change("complete")}>Complete review</Button>}
           {data.status === "approved" && assigned && <> <p>{blocked ? "Complete the prerequisites before starting work." : "Use your local MCP client or authorize a cloud agent."}</p>
@@ -153,13 +140,30 @@ export function TaskDetail() {
           <ErrorNote error={action.error} />{action.isSuccess && <p className="notice" role="status">Task updated.</p>}
         </Section>
         <Section title="Dependencies">
-          {details?.dependencies.length ? details.dependencies.map((dependency) => <div className="simple-row" key={dependency.id}>
-            <Link className="text-link" to={`/tasks/${dependency.id}`}>{dependency.title}</Link><Badge value={dependency.status} />
-          </div>) : <p className="muted">No prerequisites recorded.</p>}
+          <QueryState query={brief}>
+            {details?.dependencies.length ? details.dependencies.map((dependency) => <div className="simple-row" key={dependency.id}>
+              <Link className="text-link" to={`/tasks/${dependency.id}`}>{dependency.title}</Link><Badge value={dependency.status} />
+            </div>) : <p className="muted">No prerequisites recorded.</p>}
+          </QueryState>
           {data.status === "proposed" && (owner || manager) && <Form submit={(form) => api.mcp("link_task_dependency", { taskId, dependencyId: value(form, "dependency") })}>
-            <Field label="Prerequisite task ID"><input name="dependency" required /></Field><Button variant="outline" type="submit"><Play size={13} /> Link prerequisite</Button>
+            <Field label="Prerequisite task ID"><Input name="dependency" required /></Field><Button variant="outline" type="submit"><Play size={13} /> Link prerequisite</Button>
           </Form>}
         </Section>
+      </div><div className="stack task-evidence">
+        <Section title="Supporting context"><QueryState query={brief}>
+          {details?.context.length ? details.context.map((entry) => <article className="evidence" key={entry.id}>
+            <Link className="row-link source-title" to={`/context/${entry.id}`}><SourceMark source={entry.source} />{entry.title}</Link><p>{entry.excerpt}</p><SourceLinks source={entry.source} />
+          </article>) : <Empty>No linked evidence.</Empty>}
+          {details?.structural && <RelationshipView entity={details.structural} />}
+        </QueryState></Section>
+        <Section title="Execution history"><QueryState query={brief}><RunList runs={details?.runs ?? []} /></QueryState></Section>
+        {["in_review", "completed"].includes(data.status) && (assigned || owner || manager) && <Section title="Recommend follow-up">
+          <Form submit={(form) => api.mcp("recommend_task_followup", { taskId, title: value(form, "title"), evidence: value(form, "evidence"), handoffUserId: value(form, "handoff") || undefined })}>
+            <Field label="Title"><Input name="title" required /></Field><Field label="Supporting evidence"><Textarea name="evidence" required /></Field>
+            <Field label="Suggested employee"><Select name="handoff"><option value="">None</option>{members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</Select></Field>
+            <Button type="submit" variant="outline">Propose follow-up</Button>
+          </Form>
+        </Section>}
       </div></div>
     </>}</QueryState>
 }

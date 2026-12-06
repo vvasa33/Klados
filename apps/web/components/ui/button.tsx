@@ -1,17 +1,16 @@
-import { Slot } from "@radix-ui/react-slot"
-import { clsx } from "clsx"
-import { cva } from "class-variance-authority"
-import { twMerge } from "tailwind-merge"
+import { Slot, Slottable } from "@radix-ui/react-slot"
+import { Button as GlassButton, Glass } from "glisse"
 import type { ComponentProps } from "react"
 
-const buttonVariants = cva("button", {
-  variants: { variant: { default: "button-primary", outline: "button-outline", ghost: "button-ghost" } },
-  defaultVariants: { variant: "default" },
-})
-
-export function Button({ asChild, variant, className, type, ...props }: ComponentProps<"button"> & {
-  asChild?: boolean; variant?: "default" | "outline" | "ghost"
+export function Button({ asChild, variant = "default", className, children, ...props }: Omit<ComponentProps<typeof GlassButton>, "variant"> & {
+  asChild?: boolean
+  variant?: "default" | "outline" | "ghost"
 }) {
-  const Component = asChild ? Slot : "button"
-  return <Component type={asChild ? undefined : type ?? "button"} className={twMerge(clsx(buttonVariants({ variant }), className))} {...props} />
+  const classes = ["button", `button-${variant}`, className].filter(Boolean).join(" ")
+  if (asChild) return <Slot className={`glass-action ${classes}`}>
+    <Glass className="glass-action-material" aria-hidden="true" />
+    <Slottable>{children}</Slottable>
+  </Slot>
+  return <GlassButton {...props} className={classes} size={props.size ?? "md"}
+    variant={variant === "default" ? "filled" : "glass"}>{children}</GlassButton>
 }

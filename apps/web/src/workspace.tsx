@@ -1,7 +1,9 @@
+import { Glass, Sidebar, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "glisse"
+import { Input, Select } from "../components/ui/fields"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Session } from "@supabase/supabase-js"
-import { Bot, Database, GitBranch, LayoutDashboard, Moon, PanelLeftClose, PanelLeftOpen, Settings, Sun, Video } from "lucide-react"
-import { createContext, useContext, useEffect, useMemo, useState } from "react"
+import { Bot, Database, GitBranch, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Settings, Video, X } from "lucide-react"
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { apiClient, supabase, type Api } from "./api"
 import { previewClient, previewSession } from "./preview"
@@ -47,7 +49,8 @@ export function WorkspaceShell() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [authError, setAuthError] = useState<unknown>(null)
   const [collapsed, setCollapsed] = useState(localStorage.getItem("klados-nav") === "collapsed")
-  const [dark, setDark] = useState(document.documentElement.dataset.theme !== "light")
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
   const [selection, setSelection] = useState(() => ({ org: localStorage.getItem("klados-org"), project: localStorage.getItem("klados-project") }))
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
@@ -86,21 +89,21 @@ export function WorkspaceShell() {
   }
   const taskPath = query("/tasks", { organizationId: orgId, projectId: project?.id, limit: 4 })
   const railTasks = useQuery({ queryKey: ["tasks", taskPath, "rail"], queryFn: () => api.get<Page<Task>>(taskPath), enabled: Boolean(orgId) })
-  function toggleTheme() {
-    const theme = dark ? "light" : "dark"
-    document.documentElement.dataset.theme = theme
-    localStorage.setItem("klados-theme", theme)
-    setDark(!dark)
-  }
   function toggleNavigation() {
     localStorage.setItem("klados-nav", collapsed ? "open" : "collapsed")
     setCollapsed(!collapsed)
   }
-  if (!supabase && !localPreview) return <main className="auth"><div className="auth-box"><div className="brand"><Logo /> <span>Klados</span></div><ErrorNote error={new Error("Public Supabase configuration is missing or invalid.")} /></div></main>
+  function followMenuLink(event: MouseEvent<HTMLDivElement>) {
+    if (!menuOpen || !(event.target instanceof Element) || !event.target.closest("a[href]")) return
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    setMenuOpen(false)
+    requestAnimationFrame(() => document.getElementById("main-content")?.focus())
+  }
+  if (!supabase && !localPreview) return <main className="auth"><Glass variant="regular" className="auth-box"><div className="brand"><Logo /> <span>Klados</span></div><ErrorNote error={new Error("Public Supabase configuration is missing or invalid.")} /></Glass></main>
   if (session === undefined) return <main className="auth"><Loading /><ErrorNote error={authError} /></main>
   if (!session) return <SignIn joining={pathname === "/join" && Boolean(invitationCode(new URLSearchParams(search).get("invite") ?? ""))} onLocal={localPreview ? () => setSession(previewSession) : undefined} />
   const workspace = { api, session, org, project, projects: projects.data ?? [], members: members.data ?? [], selectOrganization, selectProject }
-  const setupPaths = ["/projects", "/join"]
+  const setupPaths = ["/projects", "/join", "/settings"]
   if (pathname === "/reset-password") return <context.Provider value={workspace}><Outlet /></context.Provider>
   if (!setupPaths.includes(pathname) && organizations.isError) return <context.Provider value={workspace}><OrganizationError error={organizations.error} pending={organizations.isFetching} onRetry={() => { void organizations.refetch() }} /></context.Provider>
   if (!setupPaths.includes(pathname) && organizations.isSuccess && !organizations.data?.length) return <context.Provider value={workspace}><EmptyOrganization /></context.Provider>
@@ -109,76 +112,105 @@ export function WorkspaceShell() {
   return <context.Provider value={workspace}>
     <a className="skip" href="#main-content">Skip to content</a>
     <div className={collapsed ? "shell collapsed" : "shell"}>
-      <aside className="rail">
+      <Sidebar className="rail" aria-label="Workspace">
         <div className="brand-row">
           <Link to="/overview" className="brand" aria-label="Klados overview"><Logo /><span>Klados</span></Link>
-          <Button variant="ghost" className="icon-button" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={toggleNavigation}>
+          <Button variant="ghost" className="icon-button desktop-rail-toggle" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={toggleNavigation}>
             {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+          </Button>
+          <Button ref={menuButton} variant="ghost" className="mobile-menu-toggle" aria-label="Workspace menu"
+            aria-controls="workspace-menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+            {menuOpen ? <X size={16} aria-hidden="true" /> : <Menu size={16} aria-hidden="true" />} Menu
           </Button>
         </div>
         <div className="switchers">
-          <Field label="Organization"><select value={orgId ?? ""} onChange={(event) => selectOrganization(event.target.value)}>
+          <Select aria-label="Organization" title={org?.organization.name} size="sm" value={orgId ?? ""} onValueChange={selectOrganization}>
             {!orgId && <option value="">Select organization</option>}{organizations.data?.map(({ organization }) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
-          </select></Field>
-          <Field label="Project"><select value={project?.id ?? ""} onChange={(event) => selectProject(event.target.value)}>
+          </Select>
+          <span aria-hidden="true">/</span>
+          <Select aria-label="Project" title={project?.name} size="sm" value={project?.id ?? ""} onValueChange={selectProject}>
             {!project && <option value="">Select project</option>}{projects.data?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-          </select></Field>
+          </Select>
         </div>
-        <nav aria-label="Workspace">
-          <NavLink className="rail-link" to="/overview"><LayoutDashboard size={16} /><span>Overview</span></NavLink>
-          <NavLink className="rail-link" to="/calls"><Video size={16} /><span>Calls</span></NavLink>
-          <NavLink className="rail-link" to="/context"><Database size={16} /><span>Context explorer</span></NavLink>
-          <NavLink className="rail-link" to="/agents"><Bot size={16} /><span>Agents & runs</span></NavLink>
-        </nav>
-        <Link className="rail-label" to="/tasks">Tasks</Link>
-        <div className="rail-tasks">{railTasks.data?.items.map((task) => <Link className={pathname.endsWith(task.id) ? "task-card active" : "task-card"} to={`/tasks/${task.id}`} key={task.id}>
-          <span><strong>{task.title}</strong><em className={tone(task.status)}>{task.status.replaceAll("_", " ")}</em></span>
-          <TaskNote task={task} members={members.data ?? []} />
-        </Link>)}</div>
-        <div className="rail-label">Integrations</div>
-        <NavLink className="rail-link" to="/mcp-setup"><Logo size={16} /><span>Klados</span></NavLink>
-        <NavLink className="rail-link" to="/integrations"><GithubMark /><span>GitHub</span></NavLink>
-        <div className="rail-spacer" />
-        <div className="account-row">
-          <span className="who"><span className="avatar lg">{initial}</span>{person}</span>
-          <span className="account-actions">
-            <Button variant="ghost" className="icon-button" aria-label={dark ? "Use light mode" : "Use dark mode"} onClick={toggleTheme}>{dark ? <Sun size={16} /> : <Moon size={16} />}</Button>
-            <Link className="icon-button" to="/projects" aria-label="Projects and people"><Settings size={16} /></Link>
-            <Button variant="ghost" onClick={() => { if (localPreview) { setSession(null); return }; void supabase?.auth.signOut().then(({ error }) => setAuthError(error)) }}>Sign out</Button>
-          </span>
+        <div id="workspace-menu" className="rail-navigation" data-open={menuOpen} onClick={followMenuLink} onKeyDown={(event) => {
+          if (event.key === "Escape" && menuOpen) {
+            setMenuOpen(false)
+            menuButton.current?.focus()
+          }
+        }}>
+          <SidebarMenu aria-label="Workspace pages">
+            <WorkspaceLink to="/overview" icon={<LayoutDashboard size={16} />}>Overview</WorkspaceLink>
+            <WorkspaceLink to="/calls" icon={<Video size={16} />}>Calls</WorkspaceLink>
+            <WorkspaceLink to="/context" icon={<Database size={16} />}>Context explorer</WorkspaceLink>
+            <WorkspaceLink to="/agents" icon={<Bot size={16} />}>Agents &amp; runs</WorkspaceLink>
+          </SidebarMenu>
+          <Link className="rail-label" to="/tasks">Tasks</Link>
+          <SidebarMenu className="rail-tasks">{railTasks.data?.items.map((task) => <SidebarMenuItem key={task.id}>
+            <SidebarMenuButton className="task-card" isActive={pathname.endsWith(task.id)} render={<Link to={`/tasks/${task.id}`} />}>
+              <span><strong>{task.title}</strong><em className={tone(task.status)}>{task.status.replaceAll("_", " ")}</em></span>
+              <TaskNote task={task} members={members.data ?? []} />
+            </SidebarMenuButton>
+          </SidebarMenuItem>)}</SidebarMenu>
+          <div className="rail-label">Integrations</div>
+          <SidebarMenu aria-label="Integrations">
+            <WorkspaceLink to="/mcp-setup" icon={<Logo size={16} />}>Klados</WorkspaceLink>
+            <WorkspaceLink to="/integrations" icon={<GithubMark />}>GitHub</WorkspaceLink>
+          </SidebarMenu>
+          <div className="rail-spacer" />
+          <div className="account-row">
+            <span className="who"><span className="avatar lg">{initial}</span>{person}</span>
+            <span className="account-actions">
+              <Button asChild variant="ghost" className="icon-button">
+                <NavLink to="/settings" aria-label="Settings" title="Settings"><Settings size={16} aria-hidden="true" /></NavLink>
+              </Button>
+              <Button variant="ghost" onClick={() => { if (localPreview) { setSession(null); return }; void supabase?.auth.signOut().then(({ error }) => setAuthError(error)) }}>Sign out</Button>
+            </span>
+          </div>
         </div>
-      </aside>
-      <main id="main-content" className="pane" tabIndex={-1}>
-        {localPreview && <p className="preview-note">Local preview. Sample workspace, no live account.</p>}
-        <ErrorNote error={authError ?? organizations.error ?? projects.error} />
-        {organizations.isPending ? <Loading /> : <Outlet />}
-      </main>
+      </Sidebar>
+      <Glass variant="regular" className="pane-surface">
+        <SidebarInset id="main-content" className="pane" tabIndex={-1}>
+          {localPreview && <p className="preview-note">Local preview. Sample workspace, no live account.</p>}
+          <ErrorNote error={authError ?? organizations.error ?? projects.error} />
+          {organizations.isPending ? <Loading /> : <Outlet />}
+        </SidebarInset>
+      </Glass>
     </div>
   </context.Provider>
 }
 
+function WorkspaceLink({ to, icon, children }: { to: string; icon: ReactNode; children: string }) {
+  const { pathname } = useLocation()
+  const active = pathname === to || pathname.startsWith(to + "/")
+  return <SidebarMenuItem>
+    <SidebarMenuButton className="rail-link" isActive={active} render={<Link to={to} aria-label={children} aria-current={active ? "page" : undefined} />}>
+      {icon}<span className="rail-link-label">{children}</span>
+    </SidebarMenuButton>
+  </SidebarMenuItem>
+}
+
 function OrganizationError({ error, pending, onRetry }: { error: unknown; pending: boolean; onRetry: () => void }) {
-  return <main className="auth"><div className="auth-box">
+  return <main className="auth"><Glass variant="regular" className="auth-box">
     <div className="brand"><Logo /> <span>Klados</span></div>
     <h1>Could not load your workspace</h1>
     <ErrorNote error={error} />
     <Button disabled={pending} onClick={onRetry}>Try again</Button>
-  </div></main>
+  </Glass></main>
 }
 
 function EmptyOrganization() {
-  return <main className="auth"><div className="auth-box">
+  return <main className="auth"><Glass variant="regular" className="auth-box">
     <div className="brand"><Logo /> <span>Klados</span></div>
     <h1>Set up your organization</h1>
     <p>Create an organization or use an invitation to join your team.</p>
     <div className="actions"><Button asChild><Link to="/projects">Create an organization</Link></Button><Link className="text-link" to="/join">Join with an invitation</Link></div>
-  </div></main>
+  </Glass></main>
 }
 
 function SignIn({ joining, onLocal }: { joining: boolean; onLocal?: () => void }) {
   const [mode, setMode] = useState<"login" | "signup" | "reset">("login")
   const [notice, setNotice] = useState("")
-  return <main className="auth"><div className="auth-box">
+  return <main className="auth"><Glass variant="regular" className="auth-box">
     <div className="brand"><Logo /> <span>Klados</span></div>
     <h1>{mode === "signup" ? "Create an account" : mode === "reset" ? "Reset your password" : "Sign in to Klados"}</h1>
     <p>{joining ? "Use the email address your Klados invitation was sent to." : "Review work, share context, and coordinate agents with your team."}</p>
@@ -199,14 +231,14 @@ function SignIn({ joining, onLocal }: { joining: boolean; onLocal?: () => void }
         : "Check your email to confirm your account.")
       if (mode === "reset") setNotice("Check your email for a password reset link.")
     }}>
-      <Field label="Work email"><input type="email" name="email" autoComplete="email" required /></Field>
-      {mode !== "reset" && <Field label="Password"><input type="password" name="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={6} /></Field>}
+      <Field label="Work email"><Input type="email" name="email" autoComplete="email" required /></Field>
+      {mode !== "reset" && <Field label="Password"><Input type="password" name="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={6} /></Field>}
       <Button type="submit">{mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : "Sign in"}</Button>
     </Form>
     {notice && <p className="notice" role="status">{notice}</p>}
     <div className="actions"><Button variant="ghost" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setNotice("") }}>{mode === "login" ? "Create an account" : "Back to sign in"}</Button>
       {mode === "login" && <Button variant="ghost" onClick={() => setMode("reset")}>Forgot password?</Button>}</div>
-  </div></main>
+  </Glass></main>
 }
 
 export function Join() {
@@ -224,19 +256,19 @@ export function Join() {
   }}>
     <h1>Join an organization</h1>
     <p>Signed in as <strong>{session.user.email ?? "your Klados account"}</strong>. Use the email address listed on the invitation.</p>
-    <Field label="Invitation link or code"><input name="invite" defaultValue={invite} autoCapitalize="none" spellCheck={false} required /></Field>
+    <Field label="Invitation link or code"><Input name="invite" defaultValue={invite} autoCapitalize="none" spellCheck={false} required /></Field>
     <Button type="submit">Accept invitation</Button>
   </Form>
 }
 
 export function ResetPassword() {
   const navigate = useNavigate()
-  return <main className="auth"><div className="auth-box"><div className="brand"><Logo /> <span>Klados</span></div><Form submit={async (data) => {
+  return <main className="auth"><Glass variant="regular" className="auth-box"><div className="brand"><Logo /> <span>Klados</span></div><Form submit={async (data) => {
     const result = await supabase?.auth.updateUser({ password: String(data.get("password") ?? "") })
     if (result?.error) throw result.error
   }} onDone={() => { void navigate("/overview") }}>
     <h1>Set a new password</h1>
-    <Field label="New password"><input name="password" type="password" minLength={6} autoComplete="new-password" required /></Field>
+    <Field label="New password"><Input name="password" type="password" minLength={6} autoComplete="new-password" required /></Field>
     <Button type="submit">Save password</Button>
-  </Form></div></main>
+  </Form></Glass></main>
 }

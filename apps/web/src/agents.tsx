@@ -1,3 +1,4 @@
+import { Checkbox, Input, Select, Textarea } from "../components/ui/fields"
 import { useQuery } from "@tanstack/react-query"
 import { Bot, Play } from "lucide-react"
 import { useState } from "react"
@@ -25,10 +26,10 @@ export function LaunchForm({ task, agent }: { task?: Task; agent?: Agent }) {
     const { grant } = await api.post<{ grant: string }>("/agent-runs/authorize", { ...request, authorize: true })
     return api.post<{ runId: string }>("/agent-runs", { ...request, grant })
   }} onDone={(response) => { setRunId((response as { runId: string }).runId); setRequestId(crypto.randomUUID()) }}>
-    {!agent && <Field label="Cloud agent"><select name="agent" required defaultValue=""><option value="" disabled>Select an active agent</option>
-      {eligible.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</select></Field>}
+    {!agent && <Field label="Cloud agent"><Select name="agent" required defaultValue=""><option value="" disabled>Select an active agent</option>
+      {eligible.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}</Select></Field>}
     <ErrorNote error={candidates.error} />
-    <Field label="Execution instructions"><textarea name="prompt" maxLength={16000} required defaultValue={task ? `Read the task brief and complete: ${task.title}` : ""} /></Field>
+    <Field label="Execution instructions"><Textarea name="prompt" maxLength={16000} required defaultValue={task ? `Read the task brief and complete: ${task.title}` : ""} /></Field>
     <Button type="submit"><Play size={14} /> Authorize and launch</Button>
     {runId && <p role="status"><Link className="text-link" to={`/agents/runs/${runId}`}>Open execution</Link></p>}
   </Form>
@@ -49,9 +50,9 @@ export function AgentPage() {
     {project && <Button onClick={() => select("new")}><Bot size={16} /> New agent</Button>}</Heading>
     <div className="detail-grid"><div className="stack">
       <Section title={project?.name ?? "Organization agents"}><QueryState query={agents}>
-        {agents.data?.items.length ? agents.data.items.map((agent) => <button className="simple-row selectable" key={agent.id} onClick={() => select(agent.id)}>
+        {agents.data?.items.length ? agents.data.items.map((agent) => <Button variant="outline" className="simple-row selectable" key={agent.id} onClick={() => select(agent.id)}>
           <div><strong>{agent.name}</strong><small className="task-note">{agent.model_provider === "openai" ? <Named logo={<CodexMark size={12} />}>OpenAI</Named> : agent.model_provider} / {agent.model}</small></div><Badge value={agent.status} />
-        </button>) : <Empty>No agents in this project.</Empty>}
+        </Button>) : <Empty>No agents in this project.</Empty>}
       </QueryState></Section>
       <Section title="Organization execution history"><QueryState query={runs}><RunList runs={runs.data?.items ?? []} /></QueryState></Section>
     </div><div className="stack">
@@ -63,14 +64,14 @@ export function AgentPage() {
         }
         return selected ? api.patch(`/agents/${selected.id}`, config) : api.post("/agents", { ...scope, ...config })
       }} onDone={(saved) => { if (!selected) select((saved as Agent).id) }}>
-        <Field label="Name"><input name="name" defaultValue={selected?.name} required /></Field>
-        <Field label="Description"><input name="description" defaultValue={selected?.description} required /></Field>
-        <div className="two"><Field label="Model provider"><input name="provider" defaultValue={selected?.model_provider ?? "openai"} required /></Field>
-          <Field label="Model"><input name="model" defaultValue={selected?.model ?? "gpt-4.1-mini"} required /></Field></div>
-        <Field label="Instructions"><textarea name="instructions" defaultValue={selected?.instructions} required /></Field>
-        <Field label="Status"><select name="status" defaultValue={selected?.status ?? "active"}><option>active</option><option>disabled</option></select></Field>
+        <Field label="Name"><Input name="name" defaultValue={selected?.name} required /></Field>
+        <Field label="Description"><Input name="description" defaultValue={selected?.description} required /></Field>
+        <div className="two"><Field label="Model provider"><Input name="provider" defaultValue={selected?.model_provider ?? "openai"} required /></Field>
+          <Field label="Model"><Input name="model" defaultValue={selected?.model ?? "gpt-4.1-mini"} required /></Field></div>
+        <Field label="Instructions"><Textarea name="instructions" defaultValue={selected?.instructions} required /></Field>
+        <Field label="Status"><Select name="status" defaultValue={selected?.status ?? "active"}><option>active</option><option>disabled</option></Select></Field>
         <div className="checkboxes" aria-label="Permitted capabilities">{capabilities.map((capability) => <label key={capability}>
-          <input type="checkbox" name="capability" value={capability} defaultChecked={selected?.allowed_capabilities.includes(capability)} />{capability}
+          <Checkbox name="capability" value={capability} defaultChecked={selected?.allowed_capabilities.includes(capability)} />{capability}
         </label>)}</div>
         <Button type="submit">Save agent</Button>
       </Form> : <><p>{selected?.description}</p><p className="body-copy">{selected?.instructions}</p><p>{selected?.allowed_capabilities.join(", ")}</p></>}</Section>}

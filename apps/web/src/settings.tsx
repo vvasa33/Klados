@@ -1,17 +1,53 @@
+import { Input, Select } from "../components/ui/fields"
 import { useQuery } from "@tanstack/react-query"
+import { Select as GlassSelect, Switch } from "glisse"
 import { ArrowRight, Check, Copy, GitBranch, Users } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { apiUrl, supabase } from "./api"
+import { backgroundOptions, useAppearance } from "./backdrop"
 import type { Page, Project, Repository, Slack } from "./types"
 import { Badge, Button, Empty, ErrorNote, Field, Form, Heading, QueryState, Section, useAction, value } from "./ui"
 import { ClaudeMark, CodexMark, CursorMark, GithubMark, Named, SlackMark } from "./logo"
 import { Person } from "./person"
 import { memberName, useWorkspace } from "./workspace"
 
+const colorModes = [
+  { value: "light" as const, label: "Light" },
+  { value: "dark" as const, label: "Dark" },
+]
+
+export function SettingsPage() {
+  const { theme, selectedBackgrounds, chooseTheme, chooseBackground } = useAppearance()
+  return <>
+    <Heading title="Settings" />
+    <div className="stack">
+      <Section title="Appearance">
+        <p className="muted">Klados applies the background saved for the current color mode. Changes are saved in this browser.</p>
+        <div className="appearance-fields">
+          <div className="field">
+            <span className="appearance-label">Color mode</span>
+            <div className="color-mode-toggle">
+              <span aria-hidden="true" data-active={theme === "light"}>Light</span>
+              <Switch aria-label="Dark mode" checked={theme === "dark"} onCheckedChange={(dark) => chooseTheme(dark ? "dark" : "light")} />
+              <span aria-hidden="true" data-active={theme === "dark"}>Dark</span>
+            </div>
+          </div>
+          {colorModes.map(({ label, value }) => <Field key={value} label={`${label} mode background`}>
+            <GlassSelect items={backgroundOptions} value={selectedBackgrounds[value].value} onValueChange={(next) => chooseBackground(value, next)} />
+          </Field>)}
+        </div>
+      </Section>
+      <Section title="Workspace">
+        <Button asChild variant="outline"><Link to="/projects">Projects &amp; people <ArrowRight size={15} aria-hidden="true" /></Link></Button>
+      </Section>
+    </div>
+  </>
+}
+
 function workspaceFields(project?: Project) {
-  return <><Field label="Name"><input name="name" defaultValue={project?.name} maxLength={120} required /></Field>
-    <Field label="URL slug"><input name="slug" defaultValue={project?.slug} maxLength={80} pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="team-platform" required /></Field></>
+  return <><Field label="Name"><Input name="name" defaultValue={project?.name} maxLength={120} required /></Field>
+    <Field label="URL slug"><Input name="slug" defaultValue={project?.slug} maxLength={80} pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="team-platform" required /></Field></>
 }
 const workspaceInput = (data: FormData) => ({ name: value(data, "name"), slug: value(data, "slug") })
 
@@ -24,7 +60,7 @@ export function ProjectsPage() {
   return <><Heading title="Projects & people" description="Set up project boundaries and invite employees to your organization." />
     <div className="detail-grid"><div className="stack">
       {org && <Section title="Projects">
-        {projects.length ? projects.map((project) => <div key={project.id}><div className="simple-row">
+        {projects.length ? projects.map((project) => <div key={project.id}><div className="simple-row project-row">
           <div><strong>{project.name}</strong><small>{project.slug}</small></div><div className="project-links"><Button variant="outline" asChild><Link to="/tasks" onClick={() => selectProject(project.id)}>Open queue</Link></Button>
             {org.role !== "member" && <Button variant="ghost" asChild><Link to="/integrations#github" onClick={() => selectProject(project.id)}><Named logo={<GithubMark size={15} />}>GitHub setup</Named></Link></Button>}</div>
         </div>{org.role !== "member" && <ProjectManagement project={project} />}</div>) : <Empty>Create the first project to connect integrations and track work.</Empty>}
@@ -34,10 +70,10 @@ export function ProjectsPage() {
       </Section>}
       {org && <Section title="Employees">
         {members.map(({ user_id, role }) => <div className="simple-row" key={user_id}><div><strong><Person name={memberName(members, user_id)} /></strong><small>{user_id}</small></div>
-          {org.role === "owner" && role !== "owner" ? <select aria-label={`Role for ${memberName(members, user_id)}`} value={role} disabled={action.isPending}
-            onChange={(event) => { const role = event.target.value; action.mutate(() => api.patch(`${orgPath}/members/${user_id}`, { role })) }}>
+          {org.role === "owner" && role !== "owner" ? <Select aria-label={`Role for ${memberName(members, user_id)}`} value={role} disabled={action.isPending}
+            onValueChange={(role) => { action.mutate(() => api.patch(`${orgPath}/members/${user_id}`, { role })) }}>
             <option value="member">Member</option><option value="admin">Admin</option><option value="remove">Remove member</option>
-          </select> : <Badge value={role} />}
+          </Select> : <Badge value={role} />}
         </div>)}
         <ErrorNote error={action.error} />
       </Section>}
@@ -48,9 +84,9 @@ export function ProjectsPage() {
           setShare(location.origin + "/join?invite=" + encodeURIComponent((data as { invitationId: string }).invitationId))
           setCopied(false)
         }}>
-          <Field label="Employee email"><input name="email" type="email" required /></Field><Button type="submit"><Users size={15} /> Create link</Button>
+          <Field label="Employee email"><Input name="email" type="email" required /></Field><Button type="submit"><Users size={15} /> Create link</Button>
         </Form>
-        {share && <><Field label="Invitation link"><input value={share} readOnly /></Field><Button variant="outline" onClick={() => {
+        {share && <><Field label="Invitation link"><Input value={share} readOnly /></Field><Button variant="outline" onClick={() => {
           void navigator.clipboard.writeText(share).then(() => setCopied(true)).catch(() => setCopied(false))
         }}><Copy size={15} /> {copied ? "Copied" : "Copy link"}</Button></>}
       </Section>}
@@ -172,9 +208,9 @@ function ProjectIntegrations() {
               Browse repositories <ArrowRight size={15} />
             </Button>}
             {(setup.data?.installationIds.length ?? 0) > 1 && <Form submit={(data) => discover(Number(value(data, "installation")), 1)}>
-              <Field label="Authorized GitHub installation"><select name="installation" defaultValue={installation ?? ""} required>
+              <Field label="Authorized GitHub installation"><Select name="installation" defaultValue={String(installation ?? "")} required>
                 <option value="" disabled>Choose installation</option>{setup.data?.installationIds.map((id) => <option key={id} value={id}>Installation {id}</option>)}
-              </select></Field><Button type="submit" variant="outline">Browse repositories</Button>
+              </Select></Field><Button type="submit" variant="outline">Browse repositories</Button>
             </Form>}
             {!setup.data?.installationIds.length && setup.data?.installEnabled && <p>Authorize selected repositories on GitHub, then ask your Klados operator to link the installation to this organization.</p>}
             {setup.data?.installEnabled ? <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(async () => {
@@ -191,7 +227,7 @@ function ProjectIntegrations() {
             <ErrorNote error={installError} />
             {linked && <p className="notice" role="status"><Check size={16} /> {linked} is linked to {project.name}.</p>}
             {installation && <>
-              <Field label="Filter repositories on this page"><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="owner/repository" /></Field>
+              <Field label="Filter repositories on this page"><Input type="search" value={search} onValueChange={(next) => setSearch(next)} placeholder="owner/repository" /></Field>
               {visible.length ? <ul className="github-repositories">{visible.map(({ id, full_name }) => <li className="simple-row" key={id}>
                 <strong>{full_name}</strong>
                 {connected.has(id) ? <Badge value="connected" /> : <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(
@@ -240,13 +276,13 @@ function SlackSetup() {
           {manager && project && <h3>Connect a channel to {project.name}</h3>}
           {manager && project && <Form submit={(form) => api.post("/slack/connect", { ...scope, channel: value(form, "channel") })}>
             <p>In Slack, add the Klados app to an internal public channel. Open the channel details and copy its channel ID.</p>
-            <Field label="Public channel ID"><input name="channel" pattern="C[A-Z0-9]{2,31}" placeholder="C…" required /></Field>
+            <Field label="Public channel ID"><Input name="channel" pattern="C[A-Z0-9]{2,31}" placeholder="C…" required /></Field>
             <Button type="submit">Connect channel</Button>
           </Form>}
           {manager && <details><summary>Slack identity mapping</summary><Form submit={(form) => api.post("/slack/map-user", { organizationId, slackUserId: value(form, "slackId"), userId: value(form, "employee") })}>
-            <Field label="Slack user ID"><input name="slackId" required /></Field>
-            <Field label="Employee"><select name="employee" required defaultValue=""><option value="" disabled>Select employee</option>
-              {members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</select></Field>
+            <Field label="Slack user ID"><Input name="slackId" required /></Field>
+            <Field label="Employee"><Select name="employee" required defaultValue=""><option value="" disabled>Select employee</option>
+              {members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</Select></Field>
             <Button type="submit" variant="outline">Map identity</Button>
           </Form></details>}
           {manager && <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(() => api.post("/slack/revoke", { organizationId }))}>Revoke workspace access</Button>}

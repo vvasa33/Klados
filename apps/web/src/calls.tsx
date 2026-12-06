@@ -1,3 +1,4 @@
+import { Checkbox, Input, Select, Textarea } from "../components/ui/fields"
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
@@ -73,8 +74,8 @@ export function CallsPage() {
         <ErrorNote error={oauthError || connect.error} />
         <Form submit={(data) => api.post<{ id: string }>("/calls", { ...scope, meetUrl: value(data, "meetUrl"), consent: data.get("consent") === "on" })}
           onDone={(data) => { void navigate(`/calls/${(data as { id: string }).id}`) }}>
-          <Field label="Google Meet link"><input type="url" name="meetUrl" placeholder="https://meet.google.com/abc-defg-hij" required /></Field>
-          <label className="consent"><input type="checkbox" name="consent" required />
+          <Field label="Google Meet link"><Input type="url" name="meetUrl" placeholder="https://meet.google.com/abc-defg-hij" required /></Field>
+          <label className="consent"><Checkbox name="consent" required />
             <span>This is an internal call. I’ve obtained participants’ agreement to share this transcript with all project readers and send it to OpenAI for task extraction. Klados keeps the full transcript for 30 days. Published tasks keep short supporting quotes.</span>
           </label>
           <Button type="submit">Register call</Button>
@@ -160,13 +161,13 @@ function CallItem({ item, path, canReview }: { item: Item; path: string; canRevi
       ...(!item.task_id && { task: { title: value(data, "title"), description: value(data, "description"), acceptanceCriteria: value(data, "criteria") } }),
     })}>
       {!item.task_id && <>
-        <Field label="Task title"><input name="title" defaultValue={item.title} maxLength={200} required /></Field>
-        <Field label="Deliverable"><textarea name="description" required /></Field>
-        <Field label="Acceptance criteria"><textarea name="criteria" required /></Field>
+        <Field label="Task title"><Input name="title" defaultValue={item.title} maxLength={200} required /></Field>
+        <Field label="Deliverable"><Textarea name="description" required /></Field>
+        <Field label="Acceptance criteria"><Textarea name="criteria" required /></Field>
       </>}
-      <Field label="Assignee"><select name="assignee" defaultValue={item.suggested_user_id ?? ""}>
+      <Field label="Assignee"><Select name="assignee" defaultValue={item.suggested_user_id ?? ""}>
         <option value="">Unassigned</option>{members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}
-      </select></Field>
+      </Select></Field>
       <Button type="submit">{item.task_id ? "Resolve ownership" : "Propose clarified task"}</Button>
     </Form>}
   </article>

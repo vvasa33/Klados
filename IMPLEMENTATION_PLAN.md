@@ -432,3 +432,24 @@ Local verification passed all 40 workspace tests. The Meet tests use simulated G
 Hosted verification requires an approved internal Google Workspace OAuth client, the pilot project, Google Cloud ingress configuration, and a protected Vercel preview connected to development Supabase. The migration and infrastructure have not been applied to a hosted environment. See the [Google Meet setup and acceptance steps](infrastructure/google-cloud/README.md#google-meet-pilot).
 
 After merging the latest `main`, the Meet migration moved to `20261206000200` to follow the Slack retry migration. All 41 workspace tests passed alongside build, lint, and type checks. The hosted Meet test is still pending.
+
+## Glisse web UI
+
+- [x] Move landing, authentication, and workspace controls and surfaces to Glisse while preserving native form submission and navigation.
+- [x] Keep the Light/Dark toggle and both background selections in Settings. Apply the background saved for the active mode. Default to Black and offer White, Ventura, Sonoma, iPadOS 26, Sky, and Plain. Keep the public landing black.
+- [x] Verify on the local tailnet preview that appearance settings preserve the previous shared background, apply independent choices on mode changes, and persist after reload at 320, 390, and 1440 pixels.
+- [x] Verify the inline organization and project dropdowns in Chromium at 320, 390, and 1440 pixels, including long names and project switching from a task.
+- [x] Verify build, lint, type checks, all 41 tests, and the local Vite preview. Chromium rendered the landing and sample task over the tailnet at 320, 390, and 1440 pixels. Local sample data also verified task submission and the agent capability checkbox payload.
+- [ ] Verify a hosted preview after deployment.
+
+## Landing workflow animation
+
+- [x] Show the Slack thread, knowledge and auth queries, live plan draft, Edward’s approval, passing tests, branch push, and Slack handoff.
+- [x] Verify loading dots, word-by-word replies, loop stability, pause, and reduced motion in Chromium at 320, 390, and 1440 pixels. Check the landing and sample task in the local Vite preview over the tailnet.
+- [x] Run workspace build, lint, type checks, and all 41 tests. The animation uses sample content throughout.
+
+## Web polish
+
+- [x] Keep phone and tablet workspace navigation compact with a keyboard-accessible menu. Put task actions after the brief on narrow screens and fix overflow in task and project lists.
+- [x] Improve status contrast over workspace backgrounds and add a pause control to the landing page’s client logos.
+- [x] Check the landing and workspace routes in Chromium at 320, 390, 820, 1024, and 1440 pixels. Verify menu focus, sample task proposal and approval, reduced motion, and sampled task status contrast in both themes. Run workspace build, lint, type checks, and all 41 tests.

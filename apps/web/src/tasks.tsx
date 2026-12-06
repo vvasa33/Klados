@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { ArrowLeft, ArrowRight, CircleCheck, ListFilter, Play } from "lucide-react"
+import { ArrowLeft, CircleCheck, ListFilter, Play } from "lucide-react"
 import { useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { date, label, query, taskStatuses } from "./routes"
@@ -10,13 +10,11 @@ import { LaunchForm, RunList } from "./agents"
 import { RelationshipView } from "./knowledge"
 
 export function TaskRows({ items }: { items: Task[] }) {
-  const { members, projects } = useWorkspace()
-  return items.length ? <div className="table-wrap"><table><thead><tr><th>Task</th><th>Status</th><th>Priority</th><th>Assignee</th><th>Updated</th></tr></thead>
-    <tbody>{items.map((task) => <tr key={task.id}>
-      <td><Link className="row-link" to={`/tasks/${task.id}`}>{task.title}</Link><small>{projects.find(({ id }) => id === task.project_id)?.name}</small></td>
-      <td><Badge value={task.status} /></td><td><Badge value={task.priority} /></td>
-      <td>{memberName(members, task.assigned_user_id)}</td><td className="numeric">{date(task.updated_at)}</td>
-    </tr>)}</tbody></table></div> : <Empty>No tasks match these filters.</Empty>
+  const { members } = useWorkspace()
+  return items.length ? <div className="rows">{items.map((task) => <Link className="simple-row row-link" to={`/tasks/${task.id}`} key={task.id}>
+    <div><strong>{task.title}</strong><small>{memberName(members, task.assigned_user_id)}</small></div>
+    <Badge value={task.status} />
+  </Link>)}</div> : <Empty>No tasks match these filters.</Empty>
 }
 
 export function TaskQueue() {
@@ -36,7 +34,7 @@ export function TaskQueue() {
   }
   return <>
     <Heading title="Task queue" description="Review proposals, assign approved work, and close out results.">
-      {project && <Button asChild><Link to="/tasks/new">New task <ArrowRight size={15} /></Link></Button>}
+      {project && <Button asChild variant="ghost"><Link to="/tasks/new">New task</Link></Button>}
     </Heading>
     <div className="toolbar" aria-label="Task filters">
       <ListFilter size={17} aria-hidden />

@@ -4,6 +4,7 @@ import { GitBranch, Github, Settings, Sparkles } from "lucide-react"
 import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { apiClient, supabase, type Api } from "./api"
+import { previewClient, previewSession } from "./preview"
 import { query } from "./routes"
 import type { Member, Org, Page, Project, Task } from "./types"
 import { Button, ErrorNote, Field, Form, Loading, value } from "./ui"
@@ -18,6 +19,7 @@ export function useWorkspace() {
 export const memberName = (members: Member[], id?: string | null) =>
   id ? members.find((item) => item.user_id === id)?.display_name || `Employee ${id.slice(0, 7)}` : "Unassigned"
 
+const localPreview = import.meta.env.DEV && !supabase
 const tone = (status: string) => ["approved", "completed", "active", "connected", "current"].includes(status) ? "tone-good"
   : ["proposed", "in_review", "in_progress", "running", "queued", "launching"].includes(status) ? "tone-wait" : "tone-muted"
 
@@ -29,6 +31,7 @@ export function WorkspaceShell() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   useEffect(() => {
+    if (localPreview) { setSession(previewSession); return }
     if (!supabase) return
     void supabase.auth.getSession().then(({ data, error }) => { setSession(data.session); setAuthError(error) })
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
@@ -37,7 +40,7 @@ export function WorkspaceShell() {
     })
     return () => data.subscription.unsubscribe()
   }, [cache])
-  const api = useMemo(() => apiClient(session?.access_token ?? ""), [session?.access_token])
+  const api = useMemo(() => localPreview ? previewClient() : apiClient(session?.access_token ?? ""), [session?.access_token])
   const organizations = useQuery({
     queryKey: ["organizations", session?.user.id],
     queryFn: () => api.get<(Org["organization"] & Pick<Org, "role">)[]>("/organizations"),
@@ -62,13 +65,14 @@ export function WorkspaceShell() {
   }
   const taskPath = query("/tasks", { organizationId: orgId, projectId: project?.id, limit: 4 })
   const railTasks = useQuery({ queryKey: ["tasks", taskPath, "rail"], queryFn: () => api.get<Page<Task>>(taskPath), enabled: Boolean(orgId) })
-  if (!supabase) return <main className="auth"><div className="auth-box"><div className="brand">Klados</div><ErrorNote error={new Error("Public Supabase configuration is missing or invalid.")} /></div></main>
+  if (!supabase && !localPreview) return <main className="auth"><div className="auth-box"><div className="brand">Klados</div><ErrorNote error={new Error("Public Supabase configuration is missing or invalid.")} /></div></main>
   if (session === undefined) return <main className="auth"><Loading /><ErrorNote error={authError} /></main>
-  if (!session) return <SignIn />
+  if (!session) return <SignIn onLocal={localPreview ? () => setSession(previewSession) : undefined} />
   const workspace = { api, session, org, project, projects: projects.data ?? [], members: members.data ?? [], selectProject }
   if (pathname === "/reset-password") return <context.Provider value={workspace}><Outlet /></context.Provider>
   if (!org && !["/projects", "/join"].includes(pathname) && !organizations.isPending) return <context.Provider value={workspace}><EmptyOrganization /></context.Provider>
-  const person = session.user.email?.split("@")[0] ?? "Account"
+  const meta = session.user.user_metadata as { display_name?: string; full_name?: string }
+  const person = meta.display_name || meta.full_name || session.user.email?.split("@")[0] || "Account"
   const initial = person.slice(0, 1).toUpperCase()
   return <context.Provider value={workspace}>
     <a className="skip" href="#main-content">Skip to content</a>
@@ -100,11 +104,12 @@ export function WorkspaceShell() {
           <span className="who"><span className="avatar lg">{initial}</span>{person}</span>
           <span className="account-actions">
             <Link className="icon-button" to="/projects" aria-label="Projects and people"><Settings size={16} /></Link>
-            <Button variant="ghost" onClick={() => { void supabase?.auth.signOut().then(({ error }) => setAuthError(error)) }}>Sign out</Button>
+            <Button variant="ghost" onClick={() => { if (localPreview) { setSession(null); return }; void supabase?.auth.signOut().then(({ error }) => setAuthError(error)) }}>Sign out</Button>
           </span>
         </div>
       </aside>
       <main id="main-content" className="pane" tabIndex={-1}>
+        {localPreview && <p className="preview-note">Local preview. Sample workspace, no live account.</p>}
         <ErrorNote error={authError ?? organizations.error ?? projects.error} />
         {organizations.isPending ? <Loading /> : <Outlet />}
       </main>
@@ -121,7 +126,7 @@ function EmptyOrganization() {
   </div></main>
 }
 
-function SignIn() {
+function SignIn({ onLocal }: { onLocal?: () => void }) {
   const [mode, setMode] = useState<"login" | "signup" | "reset">("login")
   const [notice, setNotice] = useState("")
   return <main className="auth"><div className="auth-box">
@@ -129,7 +134,10 @@ function SignIn() {
     <h1>{mode === "signup" ? "Create an account" : mode === "reset" ? "Reset your password" : "Sign in to Klados"}</h1>
     <p>Review work, share context, and coordinate agents with your team.</p>
     <Form submit={async (data) => {
-      if (!supabase) return
+      if (!supabase) {
+        if (onLocal && mode === "login") { onLocal(); return }
+        throw new Error("Public Supabase configuration is missing or invalid.")
+      }
       const email = value(data, "email")
       const password = String(data.get("password") ?? "")
       const redirect = location.origin + location.pathname + location.search

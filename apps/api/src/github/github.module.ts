@@ -13,6 +13,11 @@ import { GitHubService } from "./github.service"
 class GitHubController {
   constructor(@Inject(GitHubService) private readonly github: GitHubService) {}
 
+  @Post("install")
+  install(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
+    return this.github.install(request.principal, body)
+  }
+
   @Post("available")
   available(@Req() request: AuthenticatedRequest, @Body() body: unknown) {
     return this.github.available(request.principal, body)

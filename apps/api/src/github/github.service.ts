@@ -60,6 +60,16 @@ export class GitHubService {
     @Inject(GitHubClient) private readonly github: GitHubClient,
   ) {}
 
+  async install(principal: Principal, input: unknown) {
+    const request = parse(projectScope.extend({ state: z.uuid() }), input)
+    await this.manager(principal, request)
+    const slug = setting("GITHUB_APP_SLUG")
+    if (!/^[a-z0-9-]+$/.test(slug)) throw new BadRequestException("Invalid GitHub App slug")
+    const url = new URL(`https://github.com/apps/${slug}/installations/new`)
+    url.searchParams.set("state", request.state)
+    return { url: url.href }
+  }
+
   async available(principal: Principal, input: unknown) {
     const request = parse(installationScope, input)
     await this.manager(principal, request)

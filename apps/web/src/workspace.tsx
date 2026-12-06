@@ -42,7 +42,12 @@ export function WorkspaceShell() {
     return () => data.subscription.unsubscribe()
   }, [cache])
   const api = useMemo(() => apiClient(session?.access_token ?? ""), [session?.access_token])
-  const organizations = useQuery({ queryKey: ["organizations", session?.user.id], queryFn: () => api.get<Org[]>("/organizations"), enabled: Boolean(session) })
+  const organizations = useQuery({
+    queryKey: ["organizations", session?.user.id],
+    queryFn: () => api.get<(Org["organization"] & Pick<Org, "role">)[]>("/organizations"),
+    select: (rows): Org[] => rows.map(({ role, ...organization }) => ({ role, organization })),
+    enabled: Boolean(session),
+  })
   const org = organizations.data?.find(({ organization }) => organization.id === selection.org) ?? organizations.data?.[0]
   const orgId = org?.organization.id
   const projects = useQuery({ queryKey: ["projects", orgId], queryFn: () => api.get<Project[]>(`/organizations/${orgId}/projects`), enabled: Boolean(orgId) })

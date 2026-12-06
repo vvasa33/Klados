@@ -5,6 +5,7 @@ import { ApiError } from "./api"
 import { AgentPage, RunDetail } from "./agents"
 import { ContextDetail, ContextExplorer } from "./knowledge"
 import { Overview } from "./overview"
+import { Landing } from "./landing"
 import { IntegrationsPage, McpSetup, ProjectsPage } from "./settings"
 import { NewTask, TaskDetail, TaskQueue } from "./tasks"
 import { Join, ResetPassword, WorkspaceShell } from "./workspace"
@@ -19,8 +20,8 @@ const cache = new QueryClient({ defaultOptions: { queries: {
 
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={cache}><BrowserRouter><Routes>
+    <Route index element={<Landing />} />
     <Route element={<WorkspaceShell />}>
-      <Route index element={<Navigate replace to="/overview" />} />
       <Route path="overview" element={<Overview />} />
       <Route path="tasks" element={<TaskQueue />} />
       <Route path="tasks/new" element={<NewTask />} />

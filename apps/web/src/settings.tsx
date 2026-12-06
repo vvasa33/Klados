@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { Cable, Copy, GitBranch, Users } from "lucide-react"
-import { useState } from "react"
-import { Link } from "react-router-dom"
+import { useEffect, useState } from "react"
+import { Link, useSearchParams } from "react-router-dom"
 import { apiUrl, supabase } from "./api"
 import type { Page, Repository, Slack } from "./types"
 import { Badge, Button, Empty, ErrorNote, Field, Form, Heading, QueryState, Section, useAction, value } from "./ui"
@@ -68,13 +68,42 @@ export function IntegrationsPage() {
   const repos = useQuery({ queryKey: ["repositories", scope], queryFn: () => api.mcp<Page<Repository>>("list_github_repositories", scope), enabled: Boolean(project) })
   const slack = useQuery({ queryKey: ["slack", organizationId], queryFn: () => api.get<Slack>(`/slack/status/${organizationId}`), enabled: Boolean(org) })
   const action = useAction()
+  const [parameters, setParameters] = useSearchParams()
   const [installation, setInstallation] = useState<number>()
+  const [installNotice, setInstallNotice] = useState("")
+  const [installError, setInstallError] = useState<Error | null>(null)
   const [available, setAvailable] = useState<{ id: number; full_name: string }[]>([])
   const [page, setPage] = useState(1)
   async function discover(installationId: number, pageNumber: number) {
     const result = await api.post<{ repositories: { id: number; full_name: string }[] }>("/github/available", { ...scope, installationId, page: pageNumber })
     setInstallation(installationId); setAvailable(result.repositories); setPage(pageNumber)
   }
+  useEffect(() => {
+    if (!organizationId || !scope.projectId || !parameters.has("setup_action")) return
+    const saved = sessionStorage.getItem("klados-github-install")
+    sessionStorage.removeItem("klados-github-install")
+    const next = new URLSearchParams(parameters)
+    for (const key of ["setup_action", "state", "installation_id"]) next.delete(key)
+    setParameters(next, { replace: true })
+    if (!saved || saved !== JSON.stringify([organizationId, scope.projectId, parameters.get("state")])) {
+      setInstallError(new Error("GitHub did not return to the original project. Start installation again."))
+      return
+    }
+    if (parameters.get("setup_action") === "request") {
+      setInstallNotice("GitHub sent the installation request. Continue after a GitHub owner approves it.")
+      return
+    }
+    const id = Number(parameters.get("installation_id"))
+    if (!Number.isSafeInteger(id) || id < 1) {
+      setInstallError(new Error("GitHub did not return an installation ID."))
+      return
+    }
+    setInstallNotice(`GitHub installation ${id} returned. If it is not linked yet, ask your Klados operator to link it to this organization.`)
+    void api.post<{ repositories: { id: number; full_name: string }[] }>("/github/available", { organizationId, projectId: scope.projectId, installationId: id })
+      .then(({ repositories }) => { setInstallation(id); setAvailable(repositories); setPage(1); setInstallNotice("Select a repository to connect.") })
+      .catch((error: Error) => setInstallError(error))
+  }, [api, organizationId, scope.projectId, parameters, setParameters])
+
   return <><Heading title="Integrations" description="Connect a source, then map the repository or channel to a project." />
     <ErrorNote error={action.error} />
     <div className="integration-grid">
@@ -87,11 +116,23 @@ export function IntegrationsPage() {
               {manager && <div className="actions"><Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(() => api.mcp("refresh_github_graph", { ...scope, repositoryId: repo.id }))}>Refresh graph</Button>
                 <Button variant="ghost" disabled={action.isPending} onClick={() => action.mutate(() => api.post("/github/disconnect", { ...scope, repositoryId: repo.id }))}>Disconnect</Button></div>}
             </article>) : <Empty>No repositories connected to this project.</Empty>}</QueryState>
-          {manager && <><p>Install the Klados GitHub App on an approved repository. Use its installation ID after an operator links it to this organization.</p>
+          {manager && <><p>Choose a GitHub account and grant the app access to the repositories you want to connect.</p>
+            <Button disabled={action.isPending} onClick={() => action.mutate(async () => {
+              const state = crypto.randomUUID()
+              const { url } = await api.post<{ url: string }>("/github/install", { ...scope, state })
+              const target = new URL(url)
+              if (target.origin !== "https://github.com") throw new Error("Unexpected GitHub installation URL.")
+              sessionStorage.setItem("klados-github-install", JSON.stringify([organizationId, project.id, state]))
+              location.assign(target)
+            })}>Connect with GitHub <GitBranch size={15} /></Button>
+            {installNotice && <p className="notice" role="status">{installNotice}</p>}
+            <ErrorNote error={installError} />
+            <details><summary>Use an existing installation ID</summary>
             <Form key={project.id} submit={(data) => discover(Number(value(data, "installation")), 1)}>
               <Field label="GitHub installation ID"><input name="installation" type="number" min={1} required /></Field>
               <Button variant="outline" type="submit">List available repositories</Button>
             </Form>
+            </details>
             {installation && <><Form submit={(form) => api.post("/github/connect", { ...scope, installationId: installation, githubRepositoryId: Number(value(form, "repository")) })}>
               <Field label="Repository"><select name="repository" required defaultValue=""><option value="" disabled>Choose repository</option>
                 {available.map(({ id, full_name }) => <option value={id} key={id}>{full_name}</option>)}</select></Field>

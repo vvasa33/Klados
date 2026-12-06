@@ -38,6 +38,12 @@ test("GitHub signed delivery, coalesced snapshots, employee lookup and revocatio
         "X-Hub-Signature-256": `sha256=${digest}` }, body: data,
     })
   }
+  process.env.GITHUB_APP_SLUG = "klados-dev"
+  const state = randomUUID()
+  assert.equal((await request("/github/install", { ...scope, state }, "bob-token")).status, 403)
+  const install = await request("/github/install", { ...scope, state }, "alice-token")
+  assert.equal(install.status, 201)
+  assert.equal((await install.json()).url, `https://github.com/apps/klados-dev/installations/new?state=${state}`)
   const available = await request("/github/available", { ...scope, installationId: 42 }, "alice-token")
   assert.equal(available.status, 201, await available.clone().text())
   assert.deepEqual((await available.json()).repositories, [remote])

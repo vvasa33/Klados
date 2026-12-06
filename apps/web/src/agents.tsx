@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router-dom"
 import { activeRuns, date, query } from "./routes"
 import type { Agent, Page, Run, Task } from "./types"
 import { Badge, Button, Empty, ErrorNote, Field, Form, Heading, QueryState, Section, useAction, value } from "./ui"
+import { CodexMark, Named } from "./logo"
 import { useWorkspace } from "./workspace"
 
 const capabilities = ["context:read", "context:write", "tasks:read", "tasks:write"]
@@ -49,7 +50,7 @@ export function AgentPage() {
     <div className="detail-grid"><div className="stack">
       <Section title={project?.name ?? "Organization agents"}><QueryState query={agents}>
         {agents.data?.items.length ? agents.data.items.map((agent) => <button className="simple-row selectable" key={agent.id} onClick={() => select(agent.id)}>
-          <div><strong>{agent.name}</strong><small>{agent.model_provider} / {agent.model}</small></div><Badge value={agent.status} />
+          <div><strong>{agent.name}</strong><small className="task-note">{agent.model_provider === "openai" ? <Named logo={<CodexMark size={12} />}>OpenAI</Named> : agent.model_provider} / {agent.model}</small></div><Badge value={agent.status} />
         </button>) : <Empty>No agents in this project.</Empty>}
       </QueryState></Section>
       <Section title="Organization execution history"><QueryState query={runs}><RunList runs={runs.data?.items ?? []} /></QueryState></Section>

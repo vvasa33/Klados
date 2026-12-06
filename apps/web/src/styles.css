@@ -55,20 +55,26 @@ pre { background: var(--card); padding: 14px; border: 1px solid var(--line); bor
 .rail { width: 340px; flex: none; display: flex; flex-direction: column; gap: 10px; padding: 17px 15px 15px; min-height: calc(100vh - 32px); }
 .pane { flex: 1; padding: 21px; }
 .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.brand { display: inline-flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; letter-spacing: 0; }
-.logo { display: block; flex: none; color: var(--text); }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; letter-spacing: 0; line-height: 1; }
+.mark { display: inline-grid; place-items: center; flex: none; line-height: 0; }
+.mark svg { display: block; width: 100%; height: 100%; }
+.named { display: inline-flex; align-items: center; gap: 0.4em; line-height: 1; }
+.logo { color: var(--text); }
 .switchers { display: grid; gap: 10px; }
-.rail-link, .rail-heading { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 2px 8px; border-radius: var(--radius-control); color: var(--muted); font-size: 13px; font-weight: 700; }
+.rail-link, .rail-heading { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 2px 8px; border-radius: var(--radius-control); color: var(--muted); font-size: 13px; font-weight: 700; line-height: 1; }
 .rail-link.active, .task-card.active { background: var(--card); color: var(--text); }
 .rail-link svg { flex: none; }
 .rail-label { margin: 8px 8px 0; color: var(--text); font-size: 14px; font-weight: 700; }
 .rail-tasks { display: grid; gap: 8px; }
 .task-card { display: grid; gap: 4px; padding: 12px; border-radius: var(--radius-control); background: var(--card); color: var(--text); }
-.task-card span { display: flex; justify-content: space-between; gap: 8px; }
+.task-card > span { display: flex; justify-content: space-between; gap: 8px; }
 .task-card em { font-style: normal; font-size: 12px; }
-.task-card small { display: block; }
-.people { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; }
-.avatar { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; background: var(--avatar); color: #121212; font-size: 9px; font-weight: 700; flex: none; }
+.task-note, .task-card .task-note, .simple-row .task-note { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; color: var(--muted); font-size: 12px; }
+.task-note .note-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.task-note .person, .task-note .branch { display: inline-flex; align-items: center; gap: 4px; }
+.avatar, .task-card .avatar { width: 16px; height: 16px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--avatar); color: #121212; font-size: 9px; font-weight: 700; line-height: 1; flex: none; text-align: center; }
+.avatar.a1 { background: #59db9e; }
+.avatar.a2 { background: #edb861; }
 .avatar.lg { width: 28px; height: 28px; font-size: 13px; }
 .account-row { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 12px; }
 .account-row .who { display: flex; align-items: center; gap: 8px; font-size: 13px; }
@@ -77,15 +83,23 @@ pre { background: var(--card); padding: 14px; border: 1px solid var(--line); bor
 .rail-spacer { flex: 1; }
 
 .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 8px; }
+.task-heading { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; align-items: center; gap: 6px; width: 100%; }
+.title-line, .title-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.title-line h1 { min-width: 0; }
+.title-line .icon-button { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.title-meta p { margin: 0; }
 .page-heading p, .lede { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
 .panel { background: transparent; border: 0; border-radius: 0; min-width: 0; }
 section.panel { padding: 0; }
 .panel-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 18px 0 10px; }
+.panel-title h2 { display: flex; align-items: center; }
 .detail-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, .7fr); align-items: start; gap: 28px; }
 .integration-grid, .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 28px; }
 .stack { display: grid; align-content: start; gap: 8px; min-width: 0; }
-.status-lines { list-style: none; margin: 18px 0; padding: 0; display: grid; gap: 8px; max-width: 420px; }
-.status-lines a, .status-lines li { display: flex; justify-content: space-between; gap: 16px; color: var(--text); }
+.status-lines { list-style: none; margin: 18px 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.status-lines a { display: inline-flex; align-items: center; gap: 8px; color: var(--text); }
+.status-lines svg { flex: none; }
+.status-lines .boxed a { border: 1px solid var(--line); border-radius: var(--radius-control); padding: 8px 12px; background: var(--card); }
 .button { display: inline-flex; justify-content: flex-start; align-items: center; gap: 7px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font-weight: 700; white-space: nowrap; font-family: inherit; }
 .button-outline, .button-ghost { color: var(--muted); font-weight: 400; }
 .button:hover { color: #fff; }
@@ -116,6 +130,7 @@ thead { color: var(--muted); }
 th { font-size: 11px; font-weight: 400; }
 tr:last-child td { border-bottom: 0; }
 td small, .simple-row small { display: block; }
+.simple-row .task-note { display: flex; }
 .row-link { font-weight: 700; }
 .row-link:hover, .text-link:hover, .quiet:hover { color: #fff; }
 .text-link, .quiet { color: var(--text); font-weight: 700; }
@@ -151,6 +166,12 @@ td small, .simple-row small { display: block; }
 @keyframes rotation { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 @media (min-width: 981px) {
+  .shell { height: 100vh; max-height: 100vh; overflow: hidden; }
+  .rail { min-height: 0; overflow: hidden; }
+  .rail > * { flex-shrink: 0; }
+  .rail-tasks { flex-shrink: 1; min-height: 0; overflow: auto; }
+  .rail-spacer { flex-shrink: 1; min-height: 0; }
+  .pane { min-width: 0; min-height: 0; overflow: auto; }
   .shell.collapsed .rail { width: 72px; padding-inline: 10px; }
   .shell.collapsed .switchers,
   .shell.collapsed .rail-tasks,

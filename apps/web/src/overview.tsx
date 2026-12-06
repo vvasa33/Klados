@@ -1,4 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
+import { Bot, CircleCheck, ClipboardCheck } from "lucide-react"
+import { GithubMark, Named, SlackMark } from "./logo"
 import { Link } from "react-router-dom"
 import { RunList } from "./agents"
 import { activeRuns, date, query } from "./routes"
@@ -29,15 +31,15 @@ export function Overview() {
     <p><Link className="quiet" to="/tasks">Open task queue</Link></p>
     {!project && org?.role !== "member" && <p className="lede">Create a project to connect work to its evidence. <Link className="quiet" to="/projects">Set up a project</Link></p>}
     <ul className="status-lines" aria-label="Workspace status">
-      <li><Link to="/tasks?status=proposed">Pending approvals <span>{count(proposals.data)}</span></Link></li>
-      <li><Link to="/agents">Active executions <span>{runs.data ? active.length : "—"}</span></Link></li>
-      <li><Link to="/tasks?status=completed">Recently completed <span>{count(completed.data)}</span></Link></li>
-      <li><Link to="/integrations">Slack <QueryState query={slack}><span className={slack.data?.connected ? "tone-good" : "tone-muted"}>{slack.data?.connected ? "connected" : "not connected"}</span></QueryState></Link></li>
+      <li className="boxed"><Link to="/tasks?status=proposed"><ClipboardCheck size={16} /> Pending approvals <span>{count(proposals.data)}</span></Link></li>
+      <li className="boxed"><Link to="/agents"><Bot size={16} /> Active executions <span>{runs.data ? active.length : "—"}</span></Link></li>
+      <li className="boxed"><Link to="/tasks?status=completed"><CircleCheck size={16} /> Recently completed <span>{count(completed.data)}</span></Link></li>
     </ul>
-    <div className="detail-grid"><div className="stack">
+    <div className="stack">
       <Section title="Pending approvals" action={<Link className="text-link" to="/tasks?status=proposed">View queue</Link>}>
         <QueryState query={proposals}><TaskRows items={proposals.data?.items ?? []} /></QueryState>
       </Section>
+      <Section title="Active executions"><QueryState query={runs}><RunList runs={active} /></QueryState></Section>
       <Section title="Completed work"><QueryState query={completed}><TaskRows items={completed.data?.items ?? []} /></QueryState></Section>
       <Section title="Recent organizational activity" action={<Link className="text-link" to="/context">Explore context</Link>}>
         <QueryState query={activity}>{activity.data?.items.length ? activity.data.items.map((record) => (
@@ -46,16 +48,14 @@ export function Overview() {
           </Link>
         )) : <Empty>No findings or decisions to review yet.</Empty>}</QueryState>
       </Section>
-    </div><div className="stack">
-      <Section title="Active executions"><QueryState query={runs}><RunList runs={active} /></QueryState></Section>
-      <Section title="GitHub and Graphify" action={<Link to="/integrations" className="text-link">Manage</Link>}>
-        <div className="simple-row"><strong>Slack</strong><QueryState query={slack}><Badge value={slack.data?.connected ? "connected" : "disconnected"} /></QueryState></div>
+      <Section title={<Named logo={<GithubMark />}>GitHub and Graphify</Named>} action={<Link to="/integrations" className="text-link">Manage</Link>}>
+        <div className="simple-row"><strong><Named logo={<SlackMark />}>Slack</Named></strong><QueryState query={slack}><Badge value={slack.data?.connected ? "connected" : "disconnected"} /></QueryState></div>
         {project && <QueryState query={repositories}>
           {repositories.data?.items.length ? repositories.data.items.map((repo) => <div className="simple-row" key={repo.id}>
-            <span>{repo.repository}</span><Badge value={repo.graph_error ? "failed" : repo.snapshot_revision && repo.desired_revision === repo.snapshot_revision ? "current" : "pending"} />
-          </div>) : <div className="simple-row"><strong>GitHub</strong><Badge value="disconnected" /></div>}
+            <Named logo={<GithubMark size={14} />}>{repo.repository}</Named><Badge value={repo.graph_error ? "failed" : repo.snapshot_revision && repo.desired_revision === repo.snapshot_revision ? "current" : "pending"} />
+          </div>) : <div className="simple-row"><strong><Named logo={<GithubMark />}>GitHub</Named></strong><Badge value="disconnected" /></div>}
         </QueryState>}
       </Section>
-    </div></div>
+    </div>
   </>
 }

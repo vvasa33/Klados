@@ -34,7 +34,7 @@ const members: Member[] = [
   { user_id: jonah, display_name: "Jonah Ellison", role: "member" },
 ]
 
-function task(partial: Pick<Task, "id" | "title" | "status" | "priority" | "assigned_user_id" | "updated_at"> & Partial<Task>): Task {
+function task(partial: Pick<Task, "id" | "title" | "status" | "priority" | "assigned_user_id" | "updated_at" | "branch"> & Partial<Task>): Task {
   return {
     organization_id: orgId,
     project_id: projectId,
@@ -48,13 +48,13 @@ function task(partial: Pick<Task, "id" | "title" | "status" | "priority" | "assi
 }
 
 const tasks: Task[] = [
-  task({ id: "task-session", title: "Session checks", status: "proposed", priority: "high", assigned_user_id: edward, updated_at: "2026-12-06T14:00:00.000Z" }),
-  task({ id: "task-gateway", title: "Gateway timeout", status: "in_review", priority: "medium", assigned_user_id: priya, updated_at: "2026-12-05T18:00:00.000Z" }),
-  task({ id: "task-alias", title: "Search alias rebuild", status: "in_progress", priority: "medium", assigned_user_id: jonah, updated_at: "2026-12-05T16:00:00.000Z" }),
-  task({ id: "task-invoice", title: "Invoice webhook retry", status: "dismissed", priority: "low", assigned_user_id: edward, updated_at: "2026-12-04T12:00:00.000Z" }),
-  task({ id: "task-keys", title: "Rotate signing keys", status: "proposed", priority: "high", assigned_user_id: priya, updated_at: "2026-12-04T11:00:00.000Z" }),
-  task({ id: "task-tokens", title: "Refresh token store", status: "approved", priority: "medium", assigned_user_id: jonah, updated_at: "2026-12-03T11:00:00.000Z" }),
-  task({ id: "task-doc", title: "Document session split", status: "completed", priority: "low", assigned_user_id: edward, updated_at: "2026-12-02T11:00:00.000Z", result: "Session checks passed in staging." }),
+  task({ id: "task-session", title: "Session checks", status: "proposed", priority: "high", assigned_user_id: edward, branch: "feat/session-checks", updated_at: "2026-12-06T14:00:00.000Z" }),
+  task({ id: "task-gateway", title: "Gateway timeout", status: "in_review", priority: "medium", assigned_user_id: priya, branch: "feat/gateway-timeout", updated_at: "2026-12-05T18:00:00.000Z" }),
+  task({ id: "task-alias", title: "Search alias rebuild", status: "in_progress", priority: "medium", assigned_user_id: jonah, branch: "feat/search-alias", updated_at: "2026-12-05T16:00:00.000Z" }),
+  task({ id: "task-invoice", title: "Invoice webhook retry", status: "dismissed", priority: "low", assigned_user_id: edward, branch: "feat/invoice-retry", updated_at: "2026-12-04T12:00:00.000Z" }),
+  task({ id: "task-keys", title: "Rotate signing keys", status: "proposed", priority: "high", assigned_user_id: priya, branch: "feat/rotate-keys", updated_at: "2026-12-04T11:00:00.000Z" }),
+  task({ id: "task-tokens", title: "Refresh token store", status: "approved", priority: "medium", assigned_user_id: jonah, branch: "feat/refresh-tokens", updated_at: "2026-12-03T11:00:00.000Z" }),
+  task({ id: "task-doc", title: "Document session split", status: "completed", priority: "low", assigned_user_id: edward, branch: "feat/session-split", updated_at: "2026-12-02T11:00:00.000Z", result: "Session checks passed in staging." }),
 ]
 
 const records: ContextRecord[] = [

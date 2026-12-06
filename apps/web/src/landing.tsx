@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom"
-import { Logo } from "./logo"
+import { ClaudeMark, CodexMark, CursorMark, GithubMark, Logo, Named } from "./logo"
 import "./landing.css"
 
 const repository = "https://github.com/vvasa33/Klados"
@@ -16,7 +16,7 @@ export function Landing() {
       <a className="landing-brand" href="#top"><Logo /> Klados</a>
       <nav aria-label="Main navigation">
         <a href="#how-it-works">How it works</a>
-        <a href={repository}>GitHub</a>
+        <a href={repository}><Named logo={<GithubMark size={14} />}>GitHub</Named></a>
         <Link to="/overview">Sign in</Link>
       </nav>
     </header>
@@ -41,13 +41,13 @@ export function Landing() {
         <div className="landing-features">{features.map(({ title, description }) =>
           <article key={title}><h3>{title}</h3><p>{description}</p></article>)}</div>
         <div className="landing-clients"><div><h3>Use the coding client you already have</h3>
-          <p>Connect Codex, Claude Code, or Cursor through MCP.</p></div>
+          <p>Connect <Named logo={<CodexMark size={14} />}>Codex</Named>, <Named logo={<ClaudeMark size={14} />}>Claude Code</Named>, or <Named logo={<CursorMark size={14} />}>Cursor</Named> through MCP.</p></div>
           <a href={repository + "#remote-mcp"}>Read the setup guide</a></div>
       </section>
     </main>
     <footer className="landing-width landing-footer">
       <a className="landing-brand" href="#top"><Logo /> Klados</a>
-      <a href={repository}>GitHub</a>
+      <a href={repository}><Named logo={<GithubMark size={14} />}>GitHub</Named></a>
     </footer>
   </div>
 }

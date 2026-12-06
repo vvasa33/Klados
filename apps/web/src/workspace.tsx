@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import type { Session } from "@supabase/supabase-js"
-import { Bot, Database, Github, LayoutDashboard, Moon, PanelLeftClose, PanelLeftOpen, Settings, Sun } from "lucide-react"
+import { Bot, Database, GitBranch, LayoutDashboard, Moon, PanelLeftClose, PanelLeftOpen, Settings, Sun } from "lucide-react"
 import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { apiClient, supabase, type Api } from "./api"
 import { previewClient, previewSession } from "./preview"
 import { query } from "./routes"
 import type { Member, Org, Page, Project, Task } from "./types"
-import { Logo } from "./logo"
+import { GithubMark, Logo } from "./logo"
 import { Button, ErrorNote, Field, Form, Loading, value } from "./ui"
 
 type Workspace = { api: Api; session: Session; org?: Org; project?: Project; projects: Project[]; members: Member[]; selectProject(id: string): void }
@@ -19,6 +19,20 @@ export function useWorkspace() {
 }
 export const memberName = (members: Member[], id?: string | null) =>
   id ? members.find((item) => item.user_id === id)?.display_name || `Employee ${id.slice(0, 7)}` : "Unassigned"
+
+export function TaskNote({ task, members, project }: { task: Task; members: Member[]; project?: string }) {
+  const ids = [task.assigned_user_id, task.creator_user_id].filter((id, index, all): id is string => Boolean(id) && all.indexOf(id) === index)
+  return <small className="task-note">
+    <span className="note-line">
+      {project && <span>{project}</span>}
+      {ids.map((id) => {
+        const name = memberName(members, id)
+        return <span className="person" key={id}><span className={`avatar a${id.length % 3}`}>{name.slice(0, 1).toUpperCase()}</span>{name}</span>
+      })}
+    </span>
+    {task.branch && <span className="branch"><span className="mark" style={{ width: 12, height: 12 }}><GitBranch size={12} /></span>{task.branch}</span>}
+  </small>
+}
 
 const localPreview = import.meta.env.DEV && !supabase
 function accountLabel(session: Session) {
@@ -120,11 +134,11 @@ export function WorkspaceShell() {
         <Link className="rail-label" to="/tasks">Tasks</Link>
         <div className="rail-tasks">{railTasks.data?.items.map((task) => <Link className={pathname.endsWith(task.id) ? "task-card active" : "task-card"} to={`/tasks/${task.id}`} key={task.id}>
           <span><strong>{task.title}</strong><em className={tone(task.status)}>{task.status.replaceAll("_", " ")}</em></span>
-          <small>{memberName(members.data ?? [], task.assigned_user_id)}</small>
+          <TaskNote task={task} members={members.data ?? []} />
         </Link>)}</div>
         <div className="rail-label">Integrations</div>
         <NavLink className="rail-link" to="/mcp-setup"><Logo size={16} /><span>Klados</span></NavLink>
-        <NavLink className="rail-link" to="/integrations"><Github size={16} /><span>GitHub</span></NavLink>
+        <NavLink className="rail-link" to="/integrations"><GithubMark /><span>GitHub</span></NavLink>
         <div className="rail-spacer" />
         <div className="account-row">
           <span className="who"><span className="avatar lg">{initial}</span>{person}</span>

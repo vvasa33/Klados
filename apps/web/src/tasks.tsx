@@ -5,14 +5,14 @@ import { Link, useParams, useSearchParams } from "react-router-dom"
 import { date, label, query, taskStatuses } from "./routes"
 import type { Brief, Page, Task } from "./types"
 import { Badge, Button, Empty, ErrorNote, Field, Form, Heading, QueryState, Section, SourceLinks, useAction, value } from "./ui"
-import { memberName, useWorkspace } from "./workspace"
+import { memberName, TaskNote, useWorkspace } from "./workspace"
 import { LaunchForm, RunList } from "./agents"
 import { RelationshipView } from "./knowledge"
 
 export function TaskRows({ items }: { items: Task[] }) {
   const { members, projects } = useWorkspace()
   return items.length ? <div className="rows">{items.map((task) => <Link className="simple-row row-link" to={`/tasks/${task.id}`} key={task.id}>
-    <div><strong>{task.title}</strong><small>{projects.find(({ id }) => id === task.project_id)?.name ?? "Project"} · {memberName(members, task.assigned_user_id)}</small></div>
+    <div><strong>{task.title}</strong><TaskNote task={task} members={members} project={projects.find(({ id }) => id === task.project_id)?.name ?? "Project"} /></div>
     <span className="row-meta"><Badge value={task.priority} /><Badge value={task.status} /><small className="numeric">{date(task.updated_at)}</small></span>
   </Link>)}</div> : <Empty>No tasks match these filters.</Empty>
 }
@@ -93,9 +93,11 @@ export function TaskDetail() {
   const canReview = manager || assigned
   const blocked = details?.dependencies.some(({ status }) => status !== "completed")
   const change = (name: string) => action.mutate(() => api.post(`/tasks/${taskId}/${name}`, {}))
-  return <><Link className="back text-link" to="/tasks"><ArrowLeft size={15} /> Task queue</Link>
-    <QueryState query={task}>{data && <>
-      <Heading title={data.title} description={`Updated ${date(data.updated_at)}`}><Badge value={data.status} /></Heading>
+  return <QueryState query={task}>{data && <>
+      <header className="page-heading task-heading">
+        <div className="title-line"><h1>{data.title}</h1><Link className="icon-button" to="/tasks" aria-label="Back"><ArrowLeft size={16} /></Link></div>
+        <div className="title-meta"><p>Updated {date(data.updated_at)}</p><Badge value={data.status} /></div>
+      </header>
       <div className="detail-grid"><div className="stack">
         <Section title="Objective"><div className="body-copy">{data.description}</div><h3>Acceptance criteria</h3><p className="body-copy">{data.acceptance_criteria}</p></Section>
         {data.status === "proposed" && (owner || manager) && <details className="panel project-management">
@@ -156,5 +158,4 @@ export function TaskDetail() {
         </Section>
       </div></div>
     </>}</QueryState>
-  </>
 }

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { Cable, Copy, GitBranch, Users } from "lucide-react"
+import { ArrowRight, Cable, Check, Copy, GitBranch, Github, Users } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { apiUrl, supabase } from "./api"
@@ -23,9 +23,10 @@ export function ProjectsPage() {
     <div className="detail-grid"><div className="stack">
       {org && <Section title="Projects">
         {projects.length ? projects.map(({ id, name, slug }) => <div className="simple-row" key={id}>
-          <div><strong>{name}</strong><small>{slug}</small></div><Button variant="outline" asChild><Link to="/tasks" onClick={() => selectProject(id)}>Open queue</Link></Button>
+          <div><strong>{name}</strong><small>{slug}</small></div><div className="project-links"><Button variant="outline" asChild><Link to="/tasks" onClick={() => selectProject(id)}>Open queue</Link></Button>
+            {org.role !== "member" && <Button variant="ghost" asChild><Link to="/integrations#github" onClick={() => selectProject(id)}><Github size={15} /> GitHub setup</Link></Button>}</div>
         </div>) : <Empty>Create the first project to connect integrations and track work.</Empty>}
-        {org.role !== "member" && <Form submit={(form) => api.post(`${orgPath}/projects`, workspaceInput(form))}>
+        {org.role !== "member" && <Form submit={(form) => api.post(`${orgPath}/projects`, workspaceInput(form))} onDone={(data) => selectProject((data as { id: string }).id)}>
           {workspaceFields()}<Button type="submit">Create project</Button>
         </Form>}
       </Section>}
@@ -61,6 +62,11 @@ export function ProjectsPage() {
 }
 
 export function IntegrationsPage() {
+  const { org, project } = useWorkspace()
+  return <ProjectIntegrations key={`${org?.organization.id}:${project?.id}`} />
+}
+
+function ProjectIntegrations() {
   const { api, org, project, members } = useWorkspace()
   const organizationId = org?.organization.id
   const scope = { organizationId, projectId: project?.id }
@@ -68,12 +74,21 @@ export function IntegrationsPage() {
   const repos = useQuery({ queryKey: ["repositories", scope], queryFn: () => api.mcp<Page<Repository>>("list_github_repositories", scope), enabled: Boolean(project) })
   const slack = useQuery({ queryKey: ["slack", organizationId], queryFn: () => api.get<Slack>(`/slack/status/${organizationId}`), enabled: Boolean(org) })
   const action = useAction()
+  const setup = useQuery({
+    queryKey: ["github-setup", scope],
+    queryFn: () => api.post<{ installationIds: number[]; installEnabled: boolean }>("/github/setup", scope),
+    enabled: manager && Boolean(project),
+  })
   const [parameters, setParameters] = useSearchParams()
   const [installation, setInstallation] = useState<number>()
   const [installNotice, setInstallNotice] = useState("")
   const [installError, setInstallError] = useState<Error | null>(null)
   const [available, setAvailable] = useState<{ id: number; full_name: string }[]>([])
   const [page, setPage] = useState(1)
+  const [search, setSearch] = useState("")
+  const [linked, setLinked] = useState("")
+  const connected = new Set(repos.data?.items.map(({ repository_id }) => repository_id))
+  const visible = available.filter(({ full_name }) => full_name.toLowerCase().includes(search.trim().toLowerCase()))
   async function discover(installationId: number, pageNumber: number) {
     const result = await api.post<{ repositories: { id: number; full_name: string }[] }>("/github/available", { ...scope, installationId, page: pageNumber })
     setInstallation(installationId); setAvailable(result.repositories); setPage(pageNumber)
@@ -107,43 +122,56 @@ export function IntegrationsPage() {
   return <><Heading title="Integrations" description="Connect a source, then map the repository or channel to a project." />
     <ErrorNote error={action.error} />
     <div className="integration-grid">
-      <Section title="GitHub" action={<GitBranch size={17} />}>
-        {!project ? <Empty>Select a project for repository setup.</Empty> : <>
-          <QueryState query={repos}>{repos.data?.items.length ? repos.data.items.map((repo) =>
+      <div id="github"><Section title="GitHub" action={<Github size={19} />}>
+        {!project ? <Empty>Create or select a project to connect GitHub. <Link className="text-link" to="/projects">Open projects</Link></Empty> : <>
+          <div className="github-target"><GitBranch size={17} /><div><small>Connecting to project</small><strong>{project.name}</strong></div></div>
+          <QueryState query={repos}>{repos.data?.items.map((repo) =>
             <article className="evidence" key={repo.id}><strong>{repo.repository}</strong><p className="muted">
               {repo.snapshot_revision ? `Snapshot ${repo.snapshot_revision.slice(0, 12)}` : "No snapshot"} · {repo.desired_revision && repo.desired_revision === repo.snapshot_revision ? "Current" : "Refresh pending"}</p>
               {repo.graph_error && <ErrorNote error={new Error(repo.graph_error)} />}
               {manager && <div className="actions"><Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(() => api.mcp("refresh_github_graph", { ...scope, repositoryId: repo.id }))}>Refresh graph</Button>
                 <Button variant="ghost" disabled={action.isPending} onClick={() => action.mutate(() => api.post("/github/disconnect", { ...scope, repositoryId: repo.id }))}>Disconnect</Button></div>}
-            </article>) : <Empty>No repositories connected to this project.</Empty>}</QueryState>
-          {manager && <><p>Choose a GitHub account and grant the app access to the repositories you want to connect.</p>
-            <Button disabled={action.isPending} onClick={() => action.mutate(async () => {
+            </article>)}</QueryState>
+          {manager && <QueryState query={setup}><div className="github-setup">
+            <h3>{installation ? "Choose a repository" : "Connect a repository"}</h3>
+            {setup.data?.installationIds.length === 1 && !installation && <Button disabled={action.isPending} onClick={() => action.mutate(() => discover(setup.data!.installationIds[0]!, 1))}>
+              Browse repositories <ArrowRight size={15} />
+            </Button>}
+            {(setup.data?.installationIds.length ?? 0) > 1 && <Form submit={(data) => discover(Number(value(data, "installation")), 1)}>
+              <Field label="Authorized GitHub installation"><select name="installation" defaultValue={installation ?? ""} required>
+                <option value="" disabled>Choose installation</option>{setup.data?.installationIds.map((id) => <option key={id} value={id}>Installation {id}</option>)}
+              </select></Field><Button type="submit" variant="outline">Browse repositories</Button>
+            </Form>}
+            {setup.data?.installEnabled ? <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(async () => {
               const state = crypto.randomUUID()
               const { url } = await api.post<{ url: string }>("/github/install", { ...scope, state })
               const target = new URL(url)
               if (target.origin !== "https://github.com") throw new Error("Unexpected GitHub installation URL.")
               sessionStorage.setItem("klados-github-install", JSON.stringify([organizationId, project.id, state]))
               location.assign(target)
-            })}>Connect with GitHub <GitBranch size={15} /></Button>
+            })}><Github size={15} /> Authorize on GitHub <ArrowRight size={15} /></Button>
+              : !setup.data?.installationIds.length && <p className="notice">A Klados operator needs to configure the GitHub App before you can connect repositories.</p>}
             {installNotice && <p className="notice" role="status">{installNotice}</p>}
             <ErrorNote error={installError} />
-            <details><summary>Use an existing installation ID</summary>
-            <Form key={project.id} submit={(data) => discover(Number(value(data, "installation")), 1)}>
-              <Field label="GitHub installation ID"><input name="installation" type="number" min={1} required /></Field>
-              <Button variant="outline" type="submit">List available repositories</Button>
-            </Form>
-            </details>
-            {installation && <><Form submit={(form) => api.post("/github/connect", { ...scope, installationId: installation, githubRepositoryId: Number(value(form, "repository")) })}>
-              <Field label="Repository"><select name="repository" required defaultValue=""><option value="" disabled>Choose repository</option>
-                {available.map(({ id, full_name }) => <option value={id} key={id}>{full_name}</option>)}</select></Field>
-              <Button type="submit">Connect repository</Button>
-            </Form><div className="actions">
-              {page > 1 && <Button variant="ghost" onClick={() => action.mutate(() => discover(installation, page - 1))}>Previous page</Button>}
-              {available.length === 25 && <Button variant="ghost" onClick={() => action.mutate(() => discover(installation, page + 1))}>Next page</Button>}
-            </div></>}
-          </>}
+            {linked && <p className="notice" role="status"><Check size={16} /> {linked} is linked to {project.name}.</p>}
+            {installation && <>
+              <Field label="Filter repositories on this page"><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="owner/repository" /></Field>
+              {visible.length ? <ul className="github-repositories">{visible.map(({ id, full_name }) => <li className="simple-row" key={id}>
+                <strong>{full_name}</strong>
+                {connected.has(id) ? <Badge value="connected" /> : <Button variant="outline" disabled={action.isPending} onClick={() => action.mutate(
+                  () => api.post("/github/connect", { ...scope, installationId: installation, githubRepositoryId: id }),
+                  { onSuccess: () => setLinked(full_name) },
+                )}>Connect<span className="sr-only"> {full_name}</span></Button>}
+              </li>)}</ul> : <Empty>{available.length ? "No repositories match this filter." : "GitHub returned no repositories. Review the app’s repository access."}</Empty>}
+              <div className="actions">
+                {page > 1 && <Button variant="ghost" disabled={action.isPending} onClick={() => action.mutate(() => discover(installation, page - 1))}>Previous page</Button>}
+                {available.length === 25 && <Button variant="ghost" disabled={action.isPending} onClick={() => action.mutate(() => discover(installation, page + 1))}>Next page</Button>}
+              </div>
+            </>}
+          </div></QueryState>}
+          {!manager && !repos.data?.items.length && <Empty>No repositories connected to this project.</Empty>}
         </>}
-      </Section>
+      </Section></div>
       <Section title="Slack" action={<Cable size={17} />}>
         <QueryState query={slack}>{slack.data?.connected ? <>
           <p><Badge value="connected" /> Workspace <code>{slack.data.workspace}</code></p>

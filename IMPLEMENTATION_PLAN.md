@@ -377,3 +377,10 @@ Google Meet remains deferred. Milestone 10 preserves the local Milestone 9 worki
 3. Configure approved GitHub and Slack development installations and the existing runner for the API preview. Run the two-employee acceptance scenario with the development accounts. Merge and release only after it passes.
 
 Set `GITHUB_APP_SLUG` on the API and register `<frontend origin>/integrations` as the GitHub App Setup URL to enable the dashboard installation flow. GitHub displays the configured repository permissions. On return, Klados checks the original project and uses the existing operator-approved installation binding before listing repositories. [GitHub App setup URL](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/about-the-setup-url)
+
+### Production release
+
+- Released both Vercel projects from `main` at `c19e885`. The landing page and dashboard are at [klados-web.vercel.app](https://klados-web.vercel.app). Nest REST and MCP are at [klados.vercel.app](https://klados.vercel.app). Both production deployments reached READY and previews remain protected.
+- Applied migrations `00600`, `00700`, `00900`, and `01000` to the linked production Supabase project. Updated the auth site URL and redirect allowlist and verified API CORS for the production frontend origin.
+- All 38 local tests, builds, type checks, and lint passed. Hosted checks passed for the public landing page, direct SPA routes, real browser sign-in and workspace rendering, membership and integration status reads, and tenant isolation. Two existing test employees completed a labeled production MCP smoke from finding and recommendation through approval, lease, result submission, and independent review.
+- Live GitHub installation, Slack ingestion, and Cloud Run execution are still pending production configuration and verification. The earlier Cloud Run setup trusts the preview subject and has a preview callback origin.

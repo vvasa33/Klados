@@ -18,6 +18,12 @@ export function installationOrganization(installation: number) {
   return bindings[String(installation)]
 }
 
+export function organizationInstallations(organizationId: string) {
+  const bindings: Record<string, string> = JSON.parse(process.env.GITHUB_INSTALLATIONS ?? "{}")
+  return Object.entries(bindings).filter(([, org]) => org === organizationId)
+    .map(([id]) => Number(id)).filter((id) => Number.isSafeInteger(id) && id > 0)
+}
+
 export type GitHubRepository = { id: number; full_name: string; default_branch: string; html_url: string }
 
 export class GitHubClient {

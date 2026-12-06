@@ -178,3 +178,12 @@ section .rows > .simple-row { padding-inline: 0; }
   .integration-grid { grid-template-columns: 1fr; }
   .summary-strip a { font-size: .84rem; }
 }
+
+.project-links { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 5px; }
+.github-target { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.github-target svg { color: var(--accent); flex: none; }
+.github-target small, .github-target strong { display: block; }
+.github-setup > * + * { margin-top: 10px; }
+.github-setup > .button + .button { margin-inline-start: 6px; }
+.github-repositories { margin-top: 8px; }
+.github-repositories li { min-height: 48px; }

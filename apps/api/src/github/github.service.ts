@@ -11,7 +11,7 @@ import { ProjectsService } from "../projects/projects.service"
 import { decodeGraphify } from "../structural/graphify"
 import { graphImport } from "../structural/structural.service"
 import { id, parse, scope } from "../validation"
-import { GitHubClient, installationOrganization, setting, verifySignature } from "./github.client"
+import { GitHubClient, installationOrganization, organizationInstallations, setting, verifySignature } from "./github.client"
 
 const externalId = z.number().int().positive()
 const repositoryName = z.string().toLowerCase().max(160).regex(/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/)
@@ -59,6 +59,13 @@ export class GitHubService {
     @Inject(IntelligenceService) private readonly intelligence: IntelligenceService,
     @Inject(GitHubClient) private readonly github: GitHubClient,
   ) {}
+
+  async setup(principal: Principal, input: unknown) {
+    const request = parse(projectScope, input)
+    await this.manager(principal, request)
+    return { installationIds: organizationInstallations(request.organizationId),
+      installEnabled: /^[a-z0-9-]+$/.test(process.env.GITHUB_APP_SLUG ?? "") }
+  }
 
   async install(principal: Principal, input: unknown) {
     const request = parse(projectScope.extend({ state: z.uuid() }), input)

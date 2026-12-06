@@ -39,6 +39,13 @@ test("GitHub signed delivery, coalesced snapshots, employee lookup and revocatio
     })
   }
   process.env.GITHUB_APP_SLUG = "klados-dev"
+  const setup = await request("/github/setup", scope, "alice-token")
+  assert.equal(setup.status, 201)
+  assert.deepEqual(await setup.json(), { installationIds: [42], installEnabled: true })
+  assert.equal((await request("/github/setup", scope, "bob-token")).status, 403)
+  const otherSetup = await request("/github/setup", { organizationId: fixtures.other, projectId: fixtures.otherProject }, "carol-token")
+  assert.notEqual(otherSetup.status, 500)
+  if (otherSetup.ok) assert.deepEqual((await otherSetup.json()).installationIds, [])
   const state = randomUUID()
   assert.equal((await request("/github/install", { ...scope, state }, "bob-token")).status, 403)
   const install = await request("/github/install", { ...scope, state }, "alice-token")

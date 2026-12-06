@@ -20,7 +20,19 @@ export const fixtures = {
 const accounts = new Map([
   ["alice-token", fixtures.alice], ["bob-token", fixtures.bob], ["carol-token", fixtures.carol],
 ])
-const tables = new Set(["memberships", "projects", "context", "tasks", "task_context", "run_web_events"])
+const tables = new Set([
+  "memberships", "projects", "context", "tasks", "task_context", "run_web_events",
+  "repositories", "task_repositories", "runs", "package_allowlist",
+])
+const rpcFunctions = new Map([
+  ["launch_task", "public.launch_task"],
+  ["spawn_child", "public.spawn_child"],
+  ["set_run_token_hash", "public.set_run_token_hash"],
+  ["claim_run", "public.claim_run"],
+  ["touch_run", "public.touch_run"],
+  ["apply_run_outcome", "public.apply_run_outcome"],
+  ["report_run_usage", "public.report_run_usage"],
+])
 
 function identifier(name: string) {
   assert.match(name, /^[a-z_]+$/)
@@ -30,13 +42,37 @@ function identifier(name: string) {
 async function body(request: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = []
   for await (const chunk of request) chunks.push(chunk)
+  if (!chunks.length) return {}
   return JSON.parse(Buffer.concat(chunks).toString())
+}
+
+function mapCode(error: unknown) {
+  const code = (error as { code?: string }).code ?? "TEST"
+  return code === "42501" ? 403 : code === "P0002" ? 404 : code === "PT409" ? 409 : 400
+}
+
+async function rpc(tx: Transaction, name: string, args: Record<string, unknown>) {
+  const target = rpcFunctions.get(name)
+  assert(target, `Unexpected rpc ${name}`)
+  const params: unknown[] = []
+  const bind = (value: unknown) => `$${params.push(value)}`
+  const entries = Object.entries(args)
+  const sql = `select ${target}(${entries.map(([key, value]) => `${identifier(key)} => ${bind(value)}`).join(", ")}) as result`
+  const rows = (await tx.query(sql, params)).rows as { result: unknown }[]
+  return rows[0]?.result
 }
 
 // The SDK sends real HTTP requests. This adapter implements only the PostgREST grammar
 // exercised by the services and executes the resulting SQL under caller RLS in PGlite.
 async function query(tx: Transaction, request: IncomingMessage, path: URL) {
-  const table = path.pathname.split("/").at(-1) ?? ""
+  const parts = path.pathname.split("/").filter(Boolean)
+  const rpcIndex = parts.indexOf("rpc")
+  if (rpcIndex >= 0) {
+    const name = parts[rpcIndex + 1] ?? ""
+    return [await rpc(tx, name, await body(request))]
+  }
+
+  const table = parts.at(-1) ?? ""
   assert(tables.has(table), `Unexpected table ${table}`)
   const params: unknown[] = []
   const bind = (value: unknown) => `$${params.push(value)}`
@@ -47,7 +83,10 @@ async function query(tx: Transaction, request: IncomingMessage, path: URL) {
     const column = identifier(key)
     if (value.startsWith("eq.")) filters.push(`${column} = ${bind(value.slice(3))}`)
     else if (value.startsWith("gte.")) filters.push(`${column} >= ${bind(value.slice(4))}`)
-    else if (value === "is.null") filters.push(`${column} is null`)
+    else if (value.startsWith("in.(") && value.endsWith(")")) {
+      const entries = value.slice("in.(".length, -1).split(",").map((entry) => bind(entry))
+      filters.push(`${column} in (${entries.join(", ")})`)
+    } else if (value === "is.null") filters.push(`${column} is null`)
     else if (value.startsWith("wfts(english).")) {
       filters.push(`${column} @@ websearch_to_tsquery('english', ${bind(value.slice("wfts(english).".length))})`)
     } else throw new Error(`Unexpected filter ${key}`)
@@ -102,11 +141,16 @@ export async function workspace() {
   const db = new PGlite()
   const dataApi = createServer(async (request, response) => {
     const token = request.headers.authorization?.slice(7) ?? ""
+    const isSystem = token === "system-token"
     const impersonated = /^as\.(.+)$/.exec(token)?.[1]
-    const userId = accounts.get(token) ??
+    const userId = isSystem ? undefined : accounts.get(token) ??
       (impersonated && [fixtures.alice, fixtures.bob, fixtures.carol].includes(impersonated) ? impersonated : undefined)
     response.setHeader("Content-Type", "application/json")
-    if (!userId) {
+    if (!isSystem && !userId) {
+      response.writeHead(401).end(JSON.stringify({ message: "Invalid token" }))
+      return
+    }
+  if (token === "system-token" && (request.url ?? "").includes("/auth/v1/user")) {
       response.writeHead(401).end(JSON.stringify({ message: "Invalid token" }))
       return
     }
@@ -117,7 +161,7 @@ export async function workspace() {
     }
     try {
       const rows = await db.transaction(async (tx) => {
-        await assume(tx, userId)
+        if (!isSystem) await assume(tx, userId!)
         return query(tx, request, path)
       })
       if (request.headers.accept?.includes("application/vnd.pgrst.object+json")) {
@@ -130,8 +174,7 @@ export async function workspace() {
         response.end(JSON.stringify(rows))
       }
     } catch (error) {
-      const code = (error as { code?: string }).code ?? "TEST"
-      response.writeHead(code === "42501" ? 403 : 400).end(JSON.stringify({ code, message: String(error) }))
+      response.writeHead(mapCode(error)).end(JSON.stringify({ code: (error as { code?: string }).code ?? "TEST", message: String(error) }))
     }
   })
 
@@ -172,7 +215,13 @@ export async function workspace() {
     assert(address && typeof address !== "string")
     process.env.SUPABASE_URL = `http://127.0.0.1:${address.port}`
     process.env.SUPABASE_PUBLISHABLE_KEY = "test-publishable-key"
+    process.env.SUPABASE_SECRET_KEY = "system-token"
+    process.env.RUN_TOKEN_SIGNING_KEY = "test-run-token-signing-key"
+    process.env.CRON_SECRET = "test-cron"
     process.env.KLADOS_FAKE_WEB = "1"
+    process.env.KLADOS_FAKE_GITHUB = "1"
+    process.env.KLADOS_FAKE_HOST_AUTH = "1"
+    delete process.env.KLADOS_EXECUTION_PROVIDER
     api = await NestFactory.create(AppModule, { logger: false, abortOnError: false })
     await api.listen(0, "127.0.0.1")
     return {
@@ -183,6 +232,7 @@ export async function workspace() {
           await assume(tx, id)
           return callback(tx)
         }),
+      asOwner: <T>(callback: (tx: Transaction) => Promise<T>) => db.transaction(async (tx) => callback(tx)),
     }
   } catch (error) {
     await close()

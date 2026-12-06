@@ -1,6 +1,28 @@
 import {
   CanActivate, ExecutionContext, Inject, Injectable, ServiceUnavailableException, UnauthorizedException,
 } from "@nestjs/common"
+
+if (typeof globalThis.WebSocket === "undefined") {
+  class StubWebSocket {
+    static readonly CONNECTING = 0
+    static readonly OPEN = 1
+    static readonly CLOSING = 2
+    static readonly CLOSED = 3
+    readonly readyState = StubWebSocket.CLOSED
+    readonly url = ""
+    readonly protocol = ""
+    onopen: ((this: WebSocket, ev: Event) => unknown) | null = null
+    onmessage: ((this: WebSocket, ev: MessageEvent) => unknown) | null = null
+    onclose: ((this: WebSocket, ev: CloseEvent) => unknown) | null = null
+    onerror: ((this: WebSocket, ev: Event) => unknown) | null = null
+    constructor(_url: string | URL, _protocols?: string | string[]) {}
+    close() {}
+    send(_data: string | ArrayBufferLike | Blob | ArrayBufferView) {}
+    addEventListener() {}
+    removeEventListener() {}
+  }
+  globalThis.WebSocket = StubWebSocket as unknown as typeof WebSocket
+}
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 import type { Request } from "express"
 import type { RunCapability } from "./run-token"
@@ -36,6 +58,11 @@ export function supabaseGateway(url: string, key: string) {
         }, secret)
         : `as.${userId}`
       return createClient(url, key, { ...options, accessToken: async () => accessToken })
+    },
+    system() {
+      const secretKey = process.env.SUPABASE_SECRET_KEY
+      if (!secretKey) throw new ServiceUnavailableException("Privileged data access is not configured")
+      return createClient(url, secretKey, { ...options, accessToken: async () => secretKey })
     },
   }
 }

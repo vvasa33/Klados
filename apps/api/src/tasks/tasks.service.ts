@@ -5,6 +5,7 @@ import { ContextService } from "../context/context.service"
 import { checkData, isManager } from "../data-errors"
 import { OrganizationsService } from "../organizations/organizations.service"
 import { ProjectsService } from "../projects/projects.service"
+import { RunsService } from "../runs/runs.service"
 import { id, page, parse, scope, text } from "../validation"
 
 const status = z.enum(["proposed", "approved", "in_progress", "in_review", "completed", "dismissed"])
@@ -54,7 +55,40 @@ export class TasksService {
     @Inject(OrganizationsService) private readonly organizations: OrganizationsService,
     @Inject(ProjectsService) private readonly projects: ProjectsService,
     @Inject(ContextService) private readonly context: ContextService,
+    @Inject(RunsService) private readonly runs: RunsService,
   ) {}
+
+  async approve(principal: Principal, taskId: string, input?: unknown) {
+    const task = await this.find(principal, taskId)
+    const links = await this.runs.repositoryLinkCount(principal, task)
+    if (!links) return this.transition(principal, taskId, "approve")
+    const body = z.strictObject({ budget: z.unknown() }).safeParse(input)
+    if (!body.success || body.data.budget === undefined) {
+      throw new BadRequestException("Executable tasks require a budget")
+    }
+    const approved = await this.transition(principal, taskId, "approve")
+    try {
+      const runId = await this.runs.launchApprovedTask(principal, approved, body.data.budget)
+      const updated = await this.find(principal, taskId)
+      return { ...updated, runId, run: { id: runId } }
+    } catch (error) {
+      if (error instanceof ConflictException) throw error
+      throw error
+    }
+  }
+
+  async cancel(principal: Principal, taskId: string) {
+    const task = await this.find(principal, taskId)
+    await this.runs.cancelActiveRun(principal, task)
+    return this.find(principal, taskId)
+  }
+
+  async relaunch(principal: Principal, taskId: string) {
+    const task = await this.find(principal, taskId)
+    const runId = await this.runs.relaunch(principal, task)
+    const updated = await this.find(principal, taskId)
+    return { ...updated, runId, run: { id: runId } }
+  }
 
   async create(principal: Principal, input: unknown) {
     const { organizationId, projectId, assignedUserId, acceptanceCriteria, ...fields } = parse(createTask, input)

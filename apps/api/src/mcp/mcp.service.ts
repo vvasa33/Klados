@@ -8,6 +8,7 @@ import { z } from "zod"
 import type { Principal } from "../auth/auth.guard"
 import { ContextService } from "../context/context.service"
 import { enforceRunScope, requireCapability } from "./scope"
+import { RunsService } from "../runs/runs.service"
 import { TasksService } from "../tasks/tasks.service"
 import { WebService } from "../web/web.service"
 import { id, scope, text } from "../validation"
@@ -106,6 +107,7 @@ export class McpService {
     @Inject(ContextService) private readonly context: ContextService,
     @Inject(TasksService) private readonly tasks: TasksService,
     @Inject(WebService) private readonly web: WebService,
+    @Inject(RunsService) private readonly runs: RunsService,
   ) {}
 
   createServer(principal: Principal) {
@@ -168,11 +170,26 @@ export class McpService {
       inputSchema: taskSubmitResult,
     }, bindTool(taskSubmitResult, async ({ taskId, result }) => {
       requireCapability(principal, "task:result")
-      const task = await this.tasks.transition(principal, taskId, "result", { result })
-      if (principal.run && task.project_id !== principal.run.projectId) {
-        throw new NotFoundException("Task not found")
+      if (principal.run) {
+        const { data } = await principal.db.from("tasks").select("project_id")
+          .eq("id", taskId).maybeSingle<{ project_id: string }>()
+        if (!data || data.project_id !== principal.run.projectId) {
+          throw new NotFoundException("Task not found")
+        }
       }
-      return task
+      return this.tasks.transition(principal, taskId, "result", { result })
+    }))
+
+    server.registerTool("run_spawn", {
+      description: "Spawn a subagent run from the current root run.",
+      inputSchema: {} satisfies ZodRawShapeCompat,
+    }, bindTool({} satisfies ZodRawShapeCompat, async () => {
+      if (!principal.run) throw new ForbiddenException("Run tokens are required to spawn subagents")
+      const { data } = await principal.db.from("runs").select("parent_run_id")
+        .eq("id", principal.run.runId).maybeSingle<{ parent_run_id: string | null }>()
+      if (data?.parent_run_id) throw new ForbiddenException("Child runs cannot spawn subagents")
+      const runId = await this.runs.spawnFromRunToken(principal)
+      return { runId }
     }))
 
     const webWarning =

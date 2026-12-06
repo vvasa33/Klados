@@ -1,1 +1,9 @@
-{"framework":"nestjs"}
+{
+  "framework": "nestjs",
+  "crons": [
+    {
+      "path": "/internal/runs/reconcile",
+      "schedule": "*/5 * * * *"
+    }
+  ]
+}

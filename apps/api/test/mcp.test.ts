@@ -78,7 +78,7 @@ test("a human token lists tools and publishes then searches context", async () =
   const tools = await mcpPost(a.token, { jsonrpc: "2.0", id: 3, method: "tools/list" })
   const names = ((tools.result as { tools: { name: string }[] }).tools).map(({ name }) => name).sort()
   assert.deepEqual(names, [
-    "context_get", "context_publish", "context_search", "task_propose", "task_submit_result",
+    "context_get", "context_publish", "context_search", "run_spawn", "task_propose", "task_submit_result",
     "web_fetch", "web_search",
   ])
 

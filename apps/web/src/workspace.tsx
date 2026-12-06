@@ -26,7 +26,7 @@ export function TaskNote({ task, members, project }: { task: Task; members: Memb
   return <small className="task-note">
     <span className="note-line">
       {project && <span>{project}</span>}
-      {ids.map((id) => <Person key={id} id={id} name={memberName(members, id)} />)}
+      {ids.map((id) => <Person key={id} name={memberName(members, id)} />)}
     </span>
     {task.branch && <span className="branch"><span className="mark" style={{ width: 12, height: 12 }}><GitBranch size={12} /></span>{task.branch}</span>}
   </small>

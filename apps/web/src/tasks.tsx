@@ -115,7 +115,7 @@ export function TaskDetail() {
           </Form>
         </details>}
         {data.result && <Section title="Submitted result"><p className="body-copy">{data.result}</p>
-          {details?.recommendation?.result_by && <small className="submitted">Submitted by <Person id={details.recommendation.result_by} name={memberName(members, details.recommendation.result_by)} /></small>}</Section>}
+          {details?.recommendation?.result_by && <small className="submitted">Submitted by <Person name={memberName(members, details.recommendation.result_by)} /></small>}</Section>}
         <Section title="Supporting context"><QueryState query={brief}>
           {details?.context.length ? details.context.map((entry) => <article className="evidence" key={entry.id}>
             <Link className="row-link source-title" to={`/context/${entry.id}`}><SourceMark source={entry.source} />{entry.title}</Link><p>{entry.excerpt}</p><SourceLinks source={entry.source} />
@@ -132,10 +132,10 @@ export function TaskDetail() {
         </Section>}
       </div><div className="stack">
         <Section title="Next action">
-          <dl className="facts"><dt>Priority</dt><dd><Badge value={data.priority} /></dd><dt>Assignee</dt><dd><Person id={data.assigned_user_id} name={memberName(members, data.assigned_user_id)} /></dd></dl>
+          <dl className="facts"><dt>Priority</dt><dd><Badge value={data.priority} /></dd><dt>Assignee</dt><dd><Person name={memberName(members, data.assigned_user_id)} /></dd></dl>
           {details?.recommendation && <>
             <p>{details.recommendation.rationale}</p>
-            {details.recommendation.suggested_user_id && <p className="suggested"><span>Suggested:</span><Person id={details.recommendation.suggested_user_id} name={memberName(members, details.recommendation.suggested_user_id)} /></p>}
+            {details.recommendation.suggested_user_id && <p className="suggested"><span>Suggested:</span><Person name={memberName(members, details.recommendation.suggested_user_id)} /></p>}
           </>}
           {["proposed", "approved"].includes(data.status) && (owner || manager) && <Form submit={(form) => api.patch(`/tasks/${taskId}`, { assignedUserId: value(form, "assignee") || null })}>
             <Field label="Change assignee"><select name="assignee" defaultValue={data.assigned_user_id ?? ""}><option value="">Unassigned</option>{members.map(({ user_id }) => <option key={user_id} value={user_id}>{memberName(members, user_id)}</option>)}</select></Field>

@@ -33,7 +33,7 @@ export function ProjectsPage() {
         </Form>}
       </Section>}
       {org && <Section title="Employees">
-        {members.map(({ user_id, role }) => <div className="simple-row" key={user_id}><div><strong><Person id={user_id} name={memberName(members, user_id)} /></strong><small>{user_id}</small></div>
+        {members.map(({ user_id, role }) => <div className="simple-row" key={user_id}><div><strong><Person name={memberName(members, user_id)} /></strong><small>{user_id}</small></div>
           {org.role === "owner" && role !== "owner" ? <select aria-label={`Role for ${memberName(members, user_id)}`} value={role} disabled={action.isPending}
             onChange={(event) => { const role = event.target.value; action.mutate(() => api.patch(`${orgPath}/members/${user_id}`, { role })) }}>
             <option value="member">Member</option><option value="admin">Admin</option><option value="remove">Remove member</option>

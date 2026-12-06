@@ -64,7 +64,7 @@ export function ContextDetail() {
   const related = useQuery({ queryKey: ["context-related", contextId], queryFn: () => api.get<{ tasks: Pick<Task, "id" | "title" | "status">[]; context: Pick<ContextRecord, "id" | "title">[] }>(`/context/${contextId}/related`), enabled: Boolean(record.data) })
   const item = record.data
   return <><Link to="/context" className="text-link">Context explorer</Link><QueryState query={record}>{item && <>
-    <Heading title={item.title} description={<><SourceName type={sourceType(item)} /> · <Person id={item.author_user_id} name={memberName(members, item.author_user_id)} /> · {date(item.created_at)}</>}><Badge value={item.type} /></Heading>
+    <Heading title={item.title} description={<><SourceName type={sourceType(item)} /> · <Person name={memberName(members, item.author_user_id)} /> · {date(item.created_at)}</>}><Badge value={item.type} /></Heading>
     <div className="detail-grid"><div className="stack"><Section title="Content"><p className="body-copy">{item.content}</p></Section>
       <Section title="Source provenance"><SourceLinks source={item.source} />{!Object.keys(item.source).length && <p className="muted">No external source recorded.</p>}</Section>
       {item.source.structural && org && <StructureExplorer projectId={item.project_id} initial={item.source.structural} />}

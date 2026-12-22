@@ -18,6 +18,7 @@
 - [x] Hosted feed fixture tests for opt-in writes, denied access, isolation, local rechecks and no automatic retries. Authenticated production writes not exercised.
 - [x] Verify semantic ranking, invalid vectors, opt-in gating and local request contents with a simulated embedding provider. Codex CLI recognized generated stdio config in a temporary profile. No model invoked.
 - [x] Smoke test compiled client configurations through real SDK subprocesses from outside the target worktree. Package remains private pending release credentials and licensing.
+- [x] Build apps/web as a standalone static deployment of the same public sample as the API. Verify both GitHub Vercel status contexts after pushes.
 - [ ] Pilot with people using two editors. Compare time and stale decisions against plain Markdown.
 - [ ] Decide on team sync after observing real handoffs.
 

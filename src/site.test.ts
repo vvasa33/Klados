@@ -1,8 +1,12 @@
+import { readFileSync, existsSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { playground } from "../apps/api/src/playground.ts";
 test("public demo changes context, remains offline and fits mobile", async (t) => {
+  const output = new URL("../apps/web/dist/index.html", import.meta.url);
+  if (existsSync(output))
+    assert.equal(readFileSync(output, "utf8"), playground);
   const browser = await chromium.launch({ channel: "msedge" });
   t.after(() => browser.close());
   const page = await browser.newPage();

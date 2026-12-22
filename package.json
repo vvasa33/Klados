@@ -35,7 +35,7 @@
     "lint": "prettier --check src && node --check src/web/app.js",
     "typecheck": "tsc --noEmit",
     "build": "tsc && node -e \"require('node:fs').cpSync('src/web','dist/web',{recursive:true})\"",
-    "verify": "npm run lint && npm run typecheck && npm test && npm run build && node scripts/check-package.mjs",
+    "verify": "node apps/web/build.mjs && npm run lint && npm run typecheck && npm test && npm run build && node scripts/check-package.mjs",
     "prepack": "npm run build"
   },
   "devDependencies": {

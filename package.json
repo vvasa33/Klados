@@ -1,7 +1,20 @@
 {
   "name": "klados",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
+  "description": "Local Git handoffs, decision memory and dependency checks for coding agents",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vvasa33/Klados.git"
+  },
+  "homepage": "https://klados.vercel.app/",
+  "keywords": [
+    "mcp",
+    "git",
+    "developer-tools",
+    "coding-agents",
+    "handoffs"
+  ],
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -10,7 +23,10 @@
     "klados": "dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "docs/assets/handoff.png"
   ],
   "scripts": {
     "start": "node src/cli.ts ui",
@@ -19,7 +35,7 @@
     "lint": "prettier --check src && node --check src/web/app.js",
     "typecheck": "tsc --noEmit",
     "build": "tsc && node -e \"require('node:fs').cpSync('src/web','dist/web',{recursive:true})\"",
-    "verify": "npm run lint && npm run typecheck && npm test && npm run build",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run build && node scripts/check-package.mjs",
     "prepack": "npm run build"
   },
   "devDependencies": {

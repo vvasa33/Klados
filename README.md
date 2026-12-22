@@ -38,6 +38,10 @@ Klados reads selected tracked files up to 8 MiB each. It records their SHA-256 f
 
 Keep the URL private. Anyone with local access to the session URL can read and create handoffs. Notes are plain text. Avoid secrets in notes or paths. The Markdown export includes both. Only work in trusted repositories. A teammate receives a static brief, not access to the local history.
 
+## Install a packaged build
+
+With Node 24 and Git installed, use `npm install -g /path/to/klados-1.2.0.tgz` for a trusted release archive. Run `klados demo` to try a disposable project, then `klados init` from your own committed repository. The archive contains compiled code. npm installs runtime dependencies separately. There is no public npm release yet.
+
 ## Local installation
 
 In the Klados checkout run `npm ci` then `npm run build` and `npm link`. From any folder in a trusted Git worktree with a commit, run `klados init` to detect clients on PATH. Preview settings with `klados init codex` and create them with `klados init codex --write`. Replace codex with claude or cursor for those clients. Restart the client and approve the project if prompted. Run `klados ui` for the browser.

@@ -154,7 +154,7 @@ export async function startMcp(project: string) {
     "get_impact",
     {
       description:
-        "Find likely dependent JS/TS files from static relative imports. Partial coverage only.",
+        "Find likely dependent JS/TS, Python and Rust files from static references. Partial coverage only.",
       annotations,
       inputSchema: { file: z.string().min(1).max(1024) },
     },

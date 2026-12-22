@@ -336,7 +336,7 @@ $("#refresh").click();
 $("#closeMap").onclick = () => $("#map").close();
 $("#graph").onclick = async () => {
   $("#map").showModal();
-  put("#coverage", "Indexing tracked JavaScript and TypeScript…");
+  put("#coverage", "Indexing JS, TS, Python and Rust…");
   for (const id of ["#choices", "#links", "#network"]) put(id, "");
   const filter = $("#fileFilter");
   filter.disabled = true;
@@ -350,7 +350,7 @@ $("#graph").onclick = async () => {
         skipped +
         " skipped · " +
         unresolved +
-        " unresolved · Relative JS and TS imports only",
+        " unresolved · Static JS/TS, Python imports and Rust modules",
     );
     const index = new Map(nodes.map((n) => [n.path, n]));
     function choice(path) {

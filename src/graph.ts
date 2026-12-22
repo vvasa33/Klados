@@ -1,10 +1,14 @@
+import { moduleEdges } from "./modules.ts";
 import ts from "typescript";
 import { join, posix } from "node:path";
 import { readFileSync, statSync } from "node:fs";
 import { store } from "./store.ts";
 export function graph(root: string) {
   const db = store(root, true);
-  const candidates = db.git.files.filter((x) => /\.[cm]?[tj]sx?$/.test(x));
+  const candidates = db.git.files.filter((x) =>
+    /\.(?:[cm]?[tj]sx?|py|rs)$/.test(x),
+  );
+  const known = new Set(candidates);
   const nodes = new Map<
     string,
     { path: string; imports: string[]; usedBy: string[]; decisions: string[] }
@@ -18,6 +22,13 @@ export function graph(root: string) {
     const size = statSync(path).size;
     if (size > 512000 || bytes + size > 16000000) continue;
     bytes += size;
+    if (/\.(py|rs)$/.test(file)) {
+      const result = moduleEdges(file, readFileSync(path, "utf8"), known);
+      nodes.set(file, { path: file, imports: [], usedBy: [], decisions: [] });
+      unresolved += result.unresolved;
+      for (const target of result.targets) edges.push([file, target]);
+      continue;
+    }
     const source = ts.createSourceFile(
       file,
       readFileSync(path, "utf8"),
@@ -45,12 +56,23 @@ export function graph(root: string) {
   }
   for (const [from, path] of edges) {
     const base = path.replace(/\.js$/, "");
-    const to = [
-      path,
-      ...[".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"].flatMap(
-        (ext) => [base + ext, base + "/index" + ext],
-      ),
-    ].find((x) => nodes.has(x));
+    const to = /\.(py|rs)$/.test(from)
+      ? nodes.has(path)
+        ? path
+        : undefined
+      : [
+          path,
+          ...[
+            ".ts",
+            ".tsx",
+            ".js",
+            ".jsx",
+            ".mts",
+            ".cts",
+            ".mjs",
+            ".cjs",
+          ].flatMap((ext) => [base + ext, base + "/index" + ext]),
+        ].find((x) => nodes.has(x));
     if (!to) {
       unresolved++;
       continue;
@@ -77,7 +99,7 @@ export function impact(root: string, file: string) {
   const node = index.get(file);
   if (!node)
     throw Error(
-      "File not indexed. Supply a tracked project-relative JS or TS path.",
+      "File not indexed. Supply a tracked project-relative JS, TS, Python or Rust path.",
     );
   const seen = new Set([file]);
   for (const name of seen)
@@ -89,6 +111,7 @@ export function impact(root: string, file: string) {
     total: seen.size,
     skipped,
     unresolved,
-    coverage: "Relative literal JS/TS imports only. Confirm manually.",
+    coverage:
+      "Static relative JS/TS imports, Python imports and Rust mod declarations. Confirm manually.",
   };
 }

@@ -73,7 +73,7 @@ Preview up to 20 Markdown headings using `klados memory import AGENTS.md` or `CL
 
 ## Code graph
 
-After `npm ci`, choose Code graph, select a file and follow incoming or outgoing edges. Reopen to refresh. Run `klados impact src/cart.ts` or use MCP `get_impact` for transitive dependents. The TypeScript parser reads tracked JS/TS files without running them. It resolves relative literal imports, re-exports and require calls heuristically. Aliases, computed imports and other languages need manual review. The scan considers the first 1,000 candidates, at most 512 KB per file and 16 MB total. Impact lists up to 100 dependents.
+After `npm ci`, choose Code graph, select a file and follow incoming or outgoing edges. Reopen to refresh. Run `klados impact src/cart.ts` or use MCP `get_impact` for transitive dependents. Klados reads tracked files without running them. Alongside JS/TS parsing it recognizes common Python imports (relative paths, repository root and src layouts) and Rust mod declarations (including nested modules). Python external packages are ignored. Rust use statements and macro-generated modules are outside this scan. It resolves relative literal imports, re-exports and require calls heuristically. Aliases, computed imports and other languages need manual review. The scan considers the first 1,000 candidates, at most 512 KB per file and 16 MB total. Impact lists up to 100 dependents.
 
 ## Share one record through Git
 

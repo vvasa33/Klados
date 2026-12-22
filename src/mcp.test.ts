@@ -46,7 +46,27 @@ test("stdio client exchanges local checkpoints and observes fresh Git state", as
   const resumed = JSON.stringify(await call("resume_work"));
   assert.match(resumed, /unchanged/);
   assert.doesNotMatch(resumed, /hidden-source/);
+  const saved = await call("save_decision", {
+    title: "API retries",
+    decision: "Stable key prevents duplicates",
+    paths: ["app.ts"],
+  });
+  assert.ok(!saved.isError);
+  assert.match(
+    JSON.stringify(await call("search_memory", { query: "STABLE retries" })),
+    /duplicates/,
+  );
+  assert.doesNotMatch(
+    JSON.stringify(await call("search_memory", { query: "payments" })),
+    /duplicates/,
+  );
+  assert.match(JSON.stringify(await call("resume_work")), /Checkout/);
   write("new");
+  const record = JSON.parse((saved.content as { text: string }[])[0].text);
+  assert.match(
+    JSON.stringify(await call("get_decision", record)),
+    /app.ts.*changed/,
+  );
   assert.match(
     JSON.stringify(await call("check_freshness")),
     /app.ts.*changed/,

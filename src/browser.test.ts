@@ -85,5 +85,21 @@ test("browser workspace", async (t) => {
     if (process.env.KLADOS_SHOT)
       await page.screenshot({ path: process.env.KLADOS_SHOT + width + ".png" });
   }
+  await page.click("#switch");
+  await page.getByText("Record your first decision").waitFor();
+  await page.click("#add");
+  await page.fill("[name=goal]", "Stable order key");
+  await page.fill("[name=why]", "Protect retries");
+  await page.fill("[name=paths]", "cart.ts");
+  await page.click("form .primary");
+  await page
+    .locator("#title")
+    .filter({ hasText: "Stable order key" })
+    .waitFor();
+  await page.click("#switch");
+  await page
+    .locator("#title")
+    .filter({ hasText: "Prevent duplicate orders" })
+    .waitFor();
   assert.deepEqual(errors, []);
 });

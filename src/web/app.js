@@ -1,10 +1,13 @@
 const $ = (s) => document.querySelector(s),
   put = (s, t) => ($(s).textContent = t);
-let data, selected;
+let data,
+  selected,
+  memory = false;
+const endpoint = (route) => (memory ? route + "?memory" : route);
 const form = $("form"),
   dialog = $("dialog");
 async function load(body) {
-  const r = await fetch("/state", {
+  const r = await fetch(endpoint("/state"), {
     method: body ? "POST" : "GET",
     headers: { Authorization: "Bearer " + location.hash.slice(1) },
     body: body && JSON.stringify(body),
@@ -53,7 +56,10 @@ function draw() {
   $("#empty").hidden = !!data.items.length;
   $("#detail").hidden = !selected;
   if (!selected) {
-    if (data.items.length) nav.textContent = "No matching handoffs";
+    if (data.items.length)
+      nav.textContent = memory
+        ? "No matching decisions"
+        : "No matching handoffs";
     return;
   }
   const x = selected;
@@ -97,7 +103,7 @@ function draw() {
         }
         button.disabled = true;
         try {
-          const response = await fetch("/diff", {
+          const response = await fetch(endpoint("/diff"), {
             method: "POST",
             headers: { Authorization: "Bearer " + location.hash.slice(1) },
             body: JSON.stringify({ id: x.id, file: ref.file }),
@@ -165,9 +171,45 @@ $("#lookup").oninput = () => {
   if (!matches.childElementCount)
     matches.textContent = "No matching tracked files";
 };
+$("#switch").onclick = async () => {
+  const b = $("#switch");
+  b.disabled = true;
+  $("section").inert = true;
+  $("#add").disabled = true;
+  memory = !memory;
+  selected = null;
+  $("#search").value = "";
+  try {
+    await load();
+    put("h1", memory ? "Decisions" : "Handoffs");
+    put("#switch", memory ? "Handoffs" : "Decisions");
+    put("#add", memory ? "＋ New decision" : "＋ New handoff");
+    put(
+      "#empty h2",
+      memory ? "Record your first decision" : "Save your first checkpoint",
+    );
+    put("form h2", memory ? "New decision" : "New handoff");
+    $("#search").setAttribute(
+      "aria-label",
+      memory ? "Search decisions" : "Search handoffs",
+    );
+    put("form .primary", memory ? "Save decision" : "Save handoff");
+  } catch (e) {
+    memory = !memory;
+    put("#message", e.message);
+    if (data) draw();
+  } finally {
+    b.disabled = false;
+    $("section").inert = false;
+    $("#add").disabled = false;
+  }
+};
 function openForm(x) {
   $("#matches").replaceChildren();
   form.reset();
+  form.elements.why.required = memory;
+  if (memory)
+    form.elements.next.value = "Revisit if the referenced files change.";
   put("[role=alert]", "");
   if (x) {
     for (const k of ["goal", "why", "next"]) form.elements[k].value = x[k];

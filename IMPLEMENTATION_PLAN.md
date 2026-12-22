@@ -5,6 +5,7 @@
 - [x] Edge exercised file selection, stale-export blocking, local Git diff and review instructions without exporting source text.
 - [x] Restore the Vercel API workspace. Verified production health returned 200 on eed99cf.
 - [x] Test the local stdio server with the official MCP client, including changes within a live session.
+- [x] Test local decision storage, retrieval, search and stale references via MCP and separate browser histories in Edge.
 - [ ] Pilot with people using two editors. Compare time and stale decisions against plain Markdown.
 - [ ] Decide on team sync after observing real handoffs.
 

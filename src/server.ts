@@ -18,7 +18,7 @@ export function serve(root: string) {
     );
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Referrer-Policy", "no-referrer");
-    const route = req.url ?? "";
+    const [route, mode] = (req.url ?? "").split("?");
     if (
       req.headers.host !== host ||
       (req.headers.origin && req.headers.origin !== "http://" + host)
@@ -48,7 +48,7 @@ export function serve(root: string) {
         res.writeHead(403).end();
         return;
       }
-      const db = store(root);
+      const db = store(root, mode === "memory");
       if (req.method === "POST") {
         let data = "";
         req.setEncoding("utf8");

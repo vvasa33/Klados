@@ -1,8 +1,9 @@
 import { repo } from "./git.ts";
 import { mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-export function store(cwd = process.cwd()) {
+export function store(cwd = process.cwd(), memory = false) {
   const git = repo(cwd);
+  if (memory) git.dir = join(git.dir, "decisions");
   function save(goal: string, next: string, why: string, paths: string[]) {
     if (
       ![goal, next, why].every((x) => typeof x === "string") ||
@@ -13,6 +14,8 @@ export function store(cwd = process.cwd()) {
       paths.length > 40
     )
       throw Error("Expected a goal, next action and 1–40 tracked files");
+    if (memory && !why.trim())
+      throw Error("Provide the decision and its rationale");
     const id = Math.max(Date.now(), Number(ids()[0] ?? 0) + 1).toString();
     const entry = {
       id,
@@ -81,5 +84,34 @@ export function store(cwd = process.cwd()) {
       .join("\n");
     return { ...item, refs, changed, brief };
   }
-  return { save, ids, read, check, git };
+  function search(query: string, limit = 5) {
+    const words = query.toLowerCase().trim().split(/\s+/);
+    const results = [];
+    for (const id of ids()) {
+      const item = read(id);
+      const text = [
+        item.goal,
+        item.why,
+        item.next,
+        item.branch,
+        ...item.refs.map((x) => x.file),
+      ]
+        .join(" ")
+        .toLowerCase();
+      if (!words.every((word) => text.includes(word))) continue;
+      const { changed, refs } = check(id);
+      results.push({
+        id,
+        title: item.goal,
+        decision: item.why.slice(0, 600),
+        branch: item.branch,
+        head: item.head,
+        changed,
+        refs: refs.slice(0, 5),
+      });
+      if (results.length >= limit) break;
+    }
+    return results;
+  }
+  return { save, ids, read, check, git, search };
 }

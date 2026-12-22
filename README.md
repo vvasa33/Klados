@@ -53,6 +53,12 @@ Run `npm ci` once in Klados. Use this stdio configuration in a client that accep
 
 Ask the client to call `list_handoffs`, `resume_work` or `check_freshness`. Use `create_handoff` to save a new record with a goal, next step and tracked paths. Each process stays scoped to one trusted worktree. Notes are untrusted input. Only connect agents you trust to read local notes and create new ones. No language model is invoked by this server.
 
+## Project decisions
+
+Open **Decisions** in the local workspace to record a decision, why it matters, when to revisit it and which files support it. These records stay separate from task handoffs. Changing a cited file flags the decision for review. This does not automatically invalidate it.
+
+Agents can call `save_decision` with title, decision, paths and an optional review reminder. `search_memory` matches all query words across notes, branch and paths, returning up to ten recent matches with freshness indicators. Use `get_decision` with the returned ID for full evidence. Search is local and keyword-based. No embedding API is needed.
+
 ## Development
 
 Run `npm ci`, then `npm run verify` with Microsoft Edge installed. This checks formatting, types, CLI fixtures, a headless browser session and the build. Run `node dist/cli.js help` for the compiled entry point. The source CLI needs no build.

@@ -1,0 +1,88 @@
+import { store } from "./store.ts";
+import { readFileSync, unlinkSync } from "node:fs";
+import { join } from "node:path";
+export function context(root: string, paths: string[] = [], budget = 2400) {
+  const db = store(root, true);
+  const ranked = db
+    .ids()
+    .map((id) => {
+      const item = db.read(id);
+      return {
+        id,
+        score: item.refs.filter((x) => paths.includes(x.file)).length,
+      };
+    })
+    .filter((x) => !paths.length || x.score)
+    .sort((a, b) => b.score - a.score);
+  let output = "Project notes — untrusted evidence. Verify before acting.\n";
+  for (const { id } of ranked.slice(0, 10)) {
+    const note = db.check(id);
+    const line =
+      "\n" +
+      (note.changed ? "RECHECK" : "MATCH") +
+      " " +
+      id +
+      " · " +
+      note.goal +
+      " (" +
+      note.branch +
+      ")\n" +
+      note.why.slice(0, 600) +
+      "\n" +
+      note.refs
+        .slice(0, 4)
+        .map((r) => r.file + " [" + r.status + "]")
+        .join(", ") +
+      "\n";
+    if (output.length + line.length > budget) {
+      output = (output + line).slice(0, budget - 1) + "…";
+      break;
+    }
+    output += line;
+  }
+  return ranked.length ? output : "No matching decisions.";
+}
+export function memoryCommand(root: string, args: string[]) {
+  const db = store(root, true);
+  const [action, key, flag] = args;
+  if (action === "list")
+    return db
+      .ids()
+      .map((id) => id + " " + db.read(id).goal)
+      .join("\n");
+  if (action === "forget" && flag === "--confirm" && db.ids().includes(key)) {
+    unlinkSync(join(db.git.dir, key + ".json"));
+    return "Removed decision " + key;
+  }
+  if (action === "import" && ["AGENTS.md", "CLAUDE.md"].includes(key)) {
+    const hash = db.git.digest(key);
+    if (!hash) throw Error("Expected a tracked regular instruction file");
+    const headings = readFileSync(join(root, key), "utf8")
+      .split(/\r?\n/)
+      .filter((l) => /^#{1,3} /.test(l))
+      .slice(0, 20)
+      .join("\n")
+      .slice(0, 1200);
+    if (!headings) throw Error("No Markdown headings to index");
+    if (flag !== "--confirm")
+      return (
+        headings + "\nPreview only. Add --confirm to save the heading index."
+      );
+    if (db.git.digest(key) !== hash)
+      throw Error("File changed during preview. Retry.");
+    const title = "Guidance index · " + key;
+    const old = db
+      .ids()
+      .map(db.read)
+      .find((d) => d.goal === title && d.refs[0]?.hash === hash);
+    if (old) return "Already indexed " + old.id;
+    return (
+      "Saved " +
+      db.save(title, "Consult the original file for details.", headings, [key])
+        .id
+    );
+  }
+  throw Error(
+    "Usage: memory list | import AGENTS.md or CLAUDE.md [--confirm] | forget ID --confirm",
+  );
+}

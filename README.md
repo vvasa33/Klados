@@ -65,6 +65,10 @@ Open **Decisions** in the local workspace to record a decision, why it matters, 
 
 Agents can call `save_decision` with title, decision, paths and an optional review reminder. `search_memory` matches all query words across notes, branch and paths, returning up to ten recent matches with freshness indicators. Use `get_decision` with the returned ID for full evidence. Search is local and keyword-based. No embedding API is needed.
 
+Use Ctrl+K or Cmd+K to search both histories. Run `klados context src/cart.ts` to prioritize decisions for a path, or ask MCP for `get_context` with paths and maxChars (default 2400 characters). This matches referenced paths and checks files, without invoking a model.
+
+Preview up to 20 Markdown headings using `klados memory import AGENTS.md` or `CLAUDE.md`. Review for sensitive headings before adding `--confirm`. Use `klados memory list` and `klados memory forget ID --confirm` to permanently remove one local decision.
+
 ## Development
 
 Run `npm ci`, then `npm run verify` with Microsoft Edge installed. This checks formatting, types, CLI fixtures, a headless browser session and the build. Run `node dist/cli.js help` for the compiled entry point. The source CLI needs no build.

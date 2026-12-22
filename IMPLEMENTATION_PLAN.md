@@ -8,6 +8,7 @@
 - [x] Test local decision storage, retrieval, search and stale references via MCP and separate browser histories in Edge.
 - [x] v0.6 · Exercise project setup preview, safe creation and removal for three clients using temporary directories. No live agent calls.
 - [x] v0.7 · Edge checks for project-wide search, navigation and theme switching.
+- [x] v0.8 · Test bounded path-based retrieval, stale labels, opt-in heading indexes and targeted removal.
 - [ ] Pilot with people using two editors. Compare time and stale decisions against plain Markdown.
 - [ ] Decide on team sync after observing real handoffs.
 

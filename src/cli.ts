@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { setup } from "./setup.ts";
+import { context, memoryCommand } from "./context.ts";
 import { demo } from "./demo.ts";
 import { store } from "./store.ts";
 import { serve } from "./server.ts";
@@ -8,7 +9,7 @@ const [command, ...args] = process.argv.slice(2);
 async function main() {
   if (!command || ["help", "--help", "-h"].includes(command)) {
     console.log(
-      'klados init [client] [--write|--remove] | mcp [project] | demo | ui | save "Goal" --next "Next action" [--why "Decision"] file...\nklados list | check [id] | brief [id]',
+      'klados context [paths...] | memory list/import/forget | init [client] [--write|--remove] | mcp [project] | demo | ui | save "Goal" --next "Next action" [--why "Decision"] file...\nklados list | check [id] | brief [id]',
     );
     return;
   }
@@ -16,13 +17,16 @@ async function main() {
   if (command === "mcp") {
     if (args.length > 1)
       throw Error(
-        "Usage: klados init [client] [--write|--remove] | mcp [project]",
+        "Usage: klados context [paths...] | memory list/import/forget | init [client] [--write|--remove] | mcp [project]",
       );
     const { startMcp } = await import("./mcp.ts");
     return startMcp(args[0] ?? process.cwd());
   }
   const db = store();
   if (command === "init") return setup(db.git.root, args);
+  if (command === "memory")
+    return console.log(memoryCommand(db.git.root, args));
+  if (command === "context") return console.log(context(db.git.root, args));
   if (command === "ui") return serve(db.git.root);
   if (command === "save") {
     const {

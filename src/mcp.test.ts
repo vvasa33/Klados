@@ -62,6 +62,10 @@ test("stdio client exchanges local checkpoints and observes fresh Git state", as
   );
   assert.match(JSON.stringify(await call("resume_work")), /Checkout/);
   write("new");
+  assert.match(
+    JSON.stringify(await call("get_context", { paths: ["app.ts"] })),
+    /RECHECK/,
+  );
   const record = JSON.parse((saved.content as { text: string }[])[0].text);
   assert.match(
     JSON.stringify(await call("get_decision", record)),

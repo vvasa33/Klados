@@ -27,7 +27,8 @@
         <button id="find">Search　 Ctrl K</button><small>WORKSPACE</small>
         <button id="tasks" aria-pressed="true">⇄　Handoffs</button>
         <button id="notes" aria-pressed="false">◇　Decisions</button>
-        <button id="theme">◐　Dark mode</button>
+        <button id="graph">⑂　Code graph</button
+        ><button id="theme">◐　Dark mode</button>
       </div>
       <small>● &nbsp; Local workspace</small>
     </header>
@@ -154,6 +155,22 @@
         placeholder="Look up a decision, path or task"
       />
       <div id="results"></div>
+    </dialog>
+    <dialog id="map">
+      <div class="row">
+        <h2>Code graph</h2>
+        <button id="closeMap">Close</button>
+      </div>
+      <p id="coverage" role="status"></p>
+      <input
+        type="search"
+        id="fileFilter"
+        placeholder="Find an indexed file"
+        aria-label="Find an indexed file"
+      />
+      <div id="choices"></div>
+      <div id="network"></div>
+      <p id="links"></p>
     </dialog>
   </body>
 </html>

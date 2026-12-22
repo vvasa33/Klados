@@ -333,3 +333,81 @@ $("#download").onclick = async () => {
 };
 $("#refresh").onclick = () => load().catch((e) => put("#message", e.message));
 $("#refresh").click();
+$("#closeMap").onclick = () => $("#map").close();
+$("#graph").onclick = async () => {
+  $("#map").showModal();
+  put("#coverage", "Indexing tracked JavaScript and TypeScript…");
+  for (const id of ["#choices", "#links", "#network"]) put(id, "");
+  const filter = $("#fileFilter");
+  filter.disabled = true;
+  filter.value = "";
+  try {
+    const { nodes, skipped, unresolved } = await request("/graph");
+    put(
+      "#coverage",
+      nodes.length +
+        " files · " +
+        skipped +
+        " skipped · " +
+        unresolved +
+        " unresolved · Relative JS and TS imports only",
+    );
+    const index = new Map(nodes.map((n) => [n.path, n]));
+    function choice(path) {
+      const b = document.createElement("button");
+      b.textContent = path;
+      b.onclick = () => focusFile(index.get(path));
+      return b;
+    }
+    function focusFile(n) {
+      filter.value = "";
+      put("#choices", "");
+      put("#network", "");
+      for (const [label, files] of [
+        ["Used by →", n.usedBy],
+        ["Selected", [n.path]],
+        ["→ Imports", n.imports],
+      ]) {
+        const group = document.createElement("div"),
+          title = document.createElement("h3");
+        title.textContent = label;
+        group.append(title);
+        if (label === "Selected") {
+          const s = document.createElement("strong");
+          s.textContent = n.path;
+          group.append(s);
+        } else if (!files.length) group.append("None found");
+        else for (const path of files) group.append(choice(path));
+        $("#network").append(group);
+      }
+      put(
+        "#links",
+        n.decisions.length
+          ? "Linked decisions · " + n.decisions.join(" · ")
+          : "No linked decisions",
+      );
+    }
+    filter.disabled = false;
+    filter.oninput = () => {
+      put("#choices", "");
+      if (filter.value)
+        for (const n of nodes
+          .filter((n) =>
+            n.path.toLowerCase().includes(filter.value.toLowerCase()),
+          )
+          .slice(0, 8))
+          $("#choices").append(choice(n.path));
+    };
+    if (nodes.length)
+      focusFile(
+        index.get(selected?.refs[0]?.file) ??
+          nodes.find((x) => x.imports.length) ??
+          nodes[0],
+      );
+  } catch {
+    put(
+      "#coverage",
+      "Index unavailable. Run npm ci in Klados and reopen this view.",
+    );
+  }
+};

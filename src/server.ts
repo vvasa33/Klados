@@ -41,11 +41,19 @@ export function serve(root: string) {
         return;
       }
       if (
-        (route !== "/state" && !(route === "/diff" && req.method === "POST")) ||
+        (route !== "/state" &&
+          !(route === "/graph" && req.method === "GET") &&
+          !(route === "/diff" && req.method === "POST")) ||
         req.headers.authorization !== "Bearer " + key ||
         !["GET", "POST"].includes(req.method ?? "")
       ) {
         res.writeHead(403).end();
+        return;
+      }
+      if (route === "/graph") {
+        const { graph } = await import("./graph.ts");
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify(graph(root)));
         return;
       }
       const db = store(root, mode === "memory");

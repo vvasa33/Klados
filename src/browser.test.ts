@@ -111,5 +111,15 @@ test("browser workspace", async (t) => {
   await page.locator("h1").filter({ hasText: "Decisions" }).waitFor();
   await page.click("#theme");
   assert.equal(await page.locator("body").getAttribute("class"), "dark");
+  await page.click("#graph");
+  await page
+    .locator("#network strong")
+    .filter({ hasText: "cart.ts" })
+    .waitFor();
+  await page
+    .locator("#links")
+    .filter({ hasText: "Stable order key" })
+    .waitFor();
+  await page.click("#closeMap");
   assert.deepEqual(errors, []);
 });

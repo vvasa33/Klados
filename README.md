@@ -69,6 +69,10 @@ Use Ctrl+K or Cmd+K to search both histories. Run `klados context src/cart.ts` t
 
 Preview up to 20 Markdown headings using `klados memory import AGENTS.md` or `CLAUDE.md`. Review for sensitive headings before adding `--confirm`. Use `klados memory list` and `klados memory forget ID --confirm` to permanently remove one local decision.
 
+## Code graph
+
+After `npm ci`, choose Code graph, select a file and follow incoming or outgoing edges. Reopen to refresh. Run `klados impact src/cart.ts` or use MCP `get_impact` for transitive dependents. The TypeScript parser reads tracked JS/TS files without running them. It resolves relative literal imports, re-exports and require calls heuristically. Aliases, computed imports and other languages need manual review. The scan considers the first 1,000 candidates, at most 512 KB per file and 16 MB total. Impact lists up to 100 dependents.
+
 ## Development
 
 Run `npm ci`, then `npm run verify` with Microsoft Edge installed. This checks formatting, types, CLI fixtures, a headless browser session and the build. Run `node dist/cli.js help` for the compiled entry point. The source CLI needs no build.

@@ -150,5 +150,18 @@ export async function startMcp(project: string) {
       content: [{ type: "text", text: context(root, paths, maxChars) }],
     }),
   );
+  server.registerTool(
+    "get_impact",
+    {
+      description:
+        "Find likely dependent JS/TS files from static relative imports. Partial coverage only.",
+      annotations,
+      inputSchema: { file: z.string().min(1).max(1024) },
+    },
+    async ({ file }) => {
+      const { impact } = await import("./graph.ts");
+      return result(impact(root, file));
+    },
+  );
   await server.connect(new StdioServerTransport());
 }

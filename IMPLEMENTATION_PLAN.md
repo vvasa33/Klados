@@ -11,6 +11,7 @@
 - [x] v0.8 · Test bounded path-based retrieval, stale labels, opt-in heading indexes and targeted removal.
 - [x] v0.9 · Test static JS/TS graph, cycles, changed imports, incomplete coverage and linked decisions in Edge.
 - [x] v1.0 · Public sample, onboarding docs, local verification workflow and mobile sample checks. npm publication is separate.
+- [x] v1.1 · Verify explicit record sharing across two disposable Git clones and preserve personal history. Pin Windows CI checkout line endings.
 - [ ] Pilot with people using two editors. Compare time and stale decisions against plain Markdown.
 - [ ] Decide on team sync after observing real handoffs.
 

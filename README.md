@@ -75,6 +75,12 @@ Preview up to 20 Markdown headings using `klados memory import AGENTS.md` or `CL
 
 After `npm ci`, choose Code graph, select a file and follow incoming or outgoing edges. Reopen to refresh. Run `klados impact src/cart.ts` or use MCP `get_impact` for transitive dependents. The TypeScript parser reads tracked JS/TS files without running them. It resolves relative literal imports, re-exports and require calls heuristically. Aliases, computed imports and other languages need manual review. The scan considers the first 1,000 candidates, at most 512 KB per file and 16 MB total. Impact lists up to 100 dependents.
 
+## Share one record through Git
+
+Run `klados memory list` or `klados list`. Preview a single record with `klados team share decision ID` or `klados team share handoff ID`. Add `--write` to create an immutable-by-default JSON file in .klados-shared. Review the notes, paths, branch and fingerprints before committing that file through your usual review process. Committed files become visible to everyone with repository access and remain in Git history.
+
+After pulling, teammates use `klados team list` and `klados team check FILENAME`. Checks compare local file bytes to the author's saved fingerprints. Different line endings may trigger warnings. Shared records stay separate from personal memory. Klados never commits, pushes, executes instructions or resolves conflicts for you.
+
 ## Development
 
 Run `npm ci`, then `npm run verify` with Microsoft Edge installed. This checks formatting, types, CLI fixtures, a headless browser session and the build. Run `node dist/cli.js help` for the compiled entry point. The source CLI needs no build.

@@ -79,6 +79,7 @@ export function serve(root: string) {
       res.setHeader("Content-Type", "application/json");
       res.end(
         JSON.stringify({
+          suggestions: mode === "memory" ? db.suggestions() : [],
           project: basename(root),
           files: db.git.files,
           branch: db.git.branch,

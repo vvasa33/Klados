@@ -1,3 +1,4 @@
+import { rank, suggested } from "./relevance.ts";
 import { repo } from "./git.ts";
 import { mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -85,20 +86,9 @@ export function store(cwd = process.cwd(), memory = false) {
     return { ...item, refs, changed, brief };
   }
   function search(query: string, limit = 5) {
-    const words = query.toLowerCase().trim().split(/\s+/);
     const results = [];
-    for (const id of ids()) {
-      const item = read(id);
-      const text = [
-        item.goal,
-        item.why,
-        item.next,
-        item.branch,
-        ...item.refs.map((x) => x.file),
-      ]
-        .join(" ")
-        .toLowerCase();
-      if (!words.every((word) => text.includes(word))) continue;
+    for (const item of rank(ids().map(read), query)) {
+      const id = item.id;
       const { changed, refs } = check(id);
       results.push({
         id,
@@ -113,5 +103,12 @@ export function store(cwd = process.cwd(), memory = false) {
     }
     return results;
   }
-  return { save, ids, read, check, git, search };
+  function suggestions() {
+    const tasks = store(git.root);
+    return suggested(
+      tasks.ids().slice(0, 30).map(tasks.check),
+      ids().map(read),
+    ).slice(0, 5);
+  }
+  return { save, ids, read, check, git, search, suggestions };
 }

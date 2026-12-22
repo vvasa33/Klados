@@ -89,6 +89,9 @@ test("browser workspace", async (t) => {
     (await page.locator("h1").innerText()) === "Handoffs" ? "#notes" : "#tasks",
   );
   await page.getByText("Record your first decision").waitFor();
+  await page.click("#suggestions button");
+  assert.match(await page.inputValue("[name=why]"), /original key/);
+  await page.click("#cancel");
   await page.click("#add");
   await page.fill("[name=goal]", "Stable order key");
   await page.fill("[name=why]", "Protect retries");

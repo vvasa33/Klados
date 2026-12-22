@@ -19,6 +19,19 @@ async function load(body) {
         : await r.text(),
     );
   data = await r.json();
+  put("#suggestions", "");
+  if (data.suggestions.length) {
+    const title = document.createElement("h3");
+    title.textContent = "Suggested from handoffs";
+    $("#suggestions").append(title);
+    for (const draft of data.suggestions) {
+      const b = document.createElement("button");
+      b.textContent = "Review · " + draft.goal;
+      b.onclick = () =>
+        openForm({ ...draft, next: "Revisit if the referenced files change." });
+      $("#suggestions").append(b);
+    }
+  }
   put("#repo", data.project + " / " + data.branch);
   put(
     "#message",

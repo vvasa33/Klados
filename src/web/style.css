@@ -156,6 +156,7 @@ body.dark dialog {
   margin-top: 6px;
   padding: 4px 10px;
 }
+#suggestions button,
 #matches button {
   display: block;
   width: 100%;

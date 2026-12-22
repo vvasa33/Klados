@@ -14,6 +14,7 @@
 - [x] v1.1 · Verify explicit record sharing across two disposable Git clones and preserve personal history. Pin Windows CI checkout line endings.
 - [x] Check signed-out production access on klados.vercel.app and normalize native Windows paths for Git.
 - [x] Test static Python import and Rust module relationships alongside JS/TS impact analysis.
+- [x] Check ranked terminology retrieval, duplicate suppression and draft-only suggestions in Edge.
 - [ ] Pilot with people using two editors. Compare time and stale decisions against plain Markdown.
 - [ ] Decide on team sync after observing real handoffs.
 

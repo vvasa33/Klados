@@ -65,7 +65,7 @@ Ask the client to call `list_handoffs`, `resume_work` or `check_freshness`. Use 
 
 Open **Decisions** in the local workspace to record a decision, why it matters, when to revisit it and which files support it. These records stay separate from task handoffs. Changing a cited file flags the decision for review. This does not automatically invalidate it.
 
-Agents can call `save_decision` with title, decision, paths and an optional review reminder. `search_memory` matches all query words across notes, branch and paths, returning up to ten recent matches with freshness indicators. Use `get_decision` with the returned ID for full evidence. Search is local and keyword-based. No embedding API is needed.
+Agents can call `save_decision` with title, decision, paths and an optional review reminder. `search_memory` matches all query words across notes, branch and paths, returning up to ten recent matches with freshness indicators. Use `get_decision` with the returned ID for full evidence. Run `klados memory search authentication` to rank notes using term rarity, weighted fields and a small offline developer synonym list. For example, login can match authentication. No embedding model is required. `klados memory suggest` and the Decisions view surface up to five distinct rationales from the last 30 handoffs whose referenced files still match. Review the proposed note before saving. No embedding API is needed.
 
 Use Ctrl+K or Cmd+K to search both histories. Run `klados context src/cart.ts` to prioritize decisions for a path, or ask MCP for `get_context` with paths and maxChars (default 2400 characters). This matches referenced paths and checks files, without invoking a model.
 

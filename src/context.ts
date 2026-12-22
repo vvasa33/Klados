@@ -45,6 +45,14 @@ export function context(root: string, paths: string[] = [], budget = 2400) {
 export function memoryCommand(root: string, args: string[]) {
   const db = store(root, true);
   const [action, key, flag] = args;
+  if (action === "search")
+    return JSON.stringify(db.search(args.slice(1).join(" ")), null, 2);
+  if (action === "suggest")
+    return JSON.stringify(
+      db.suggestions().map((x) => ({ id: x.id, title: x.goal, reason: x.why })),
+      null,
+      2,
+    );
   if (action === "list")
     return db
       .ids()

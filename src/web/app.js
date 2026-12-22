@@ -73,7 +73,7 @@ function draw() {
   );
   put("#badge", x.changed ? "Recheck before continuing" : "References match");
   $("#badge").className = x.changed ? "warn" : "";
-  put("pre", x.brief);
+  put("pre", brief());
   $("#refs").replaceChildren();
   for (const ref of x.refs) {
     const line = document.createElement("div"),
@@ -85,7 +85,56 @@ function draw() {
     $("#refs").append(line);
   }
 }
+function brief() {
+  const intent = $("#intent").value;
+  return selected.brief + (intent ? "\n\nRecipient task: " + intent : "");
+}
+$("#intent").onchange = () => put("pre", brief());
+async function confirmCurrent() {
+  const id = selected.id,
+    before = brief();
+  try {
+    await load();
+  } catch (e) {
+    put("#message", "Cannot recheck. " + e.message);
+    return false;
+  }
+  if (id !== selected?.id || before !== brief()) {
+    put(
+      "#message",
+      "Evidence changed. Review the updated brief before exporting again.",
+    );
+    return false;
+  }
+  return true;
+}
+$("#lookup").oninput = () => {
+  const query = $("#lookup").value.trim().toLowerCase(),
+    matches = $("#matches");
+  matches.replaceChildren();
+  if (!query || !data) return;
+  for (const file of data.files
+    .filter((f) => f.toLowerCase().includes(query))
+    .slice(0, 6)) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = file;
+    b.onclick = () => {
+      const field = form.elements.paths;
+      field.value = [
+        ...new Set([...field.value.split("\n"), file].filter(Boolean)),
+      ].join("\n");
+      $("#lookup").value = "";
+      matches.replaceChildren();
+      $("#lookup").focus();
+    };
+    matches.append(b);
+  }
+  if (!matches.childElementCount)
+    matches.textContent = "No matching tracked files";
+};
 function openForm(x) {
+  $("#matches").replaceChildren();
   form.reset();
   put("[role=alert]", "");
   if (x) {
@@ -114,7 +163,8 @@ form.onsubmit = async (e) => {
 $("#search").oninput = () => data && draw();
 $("#copy").onclick = async () => {
   try {
-    await navigator.clipboard.writeText(selected.brief);
+    if (!(await confirmCurrent())) return;
+    await navigator.clipboard.writeText(brief());
     put("#message", "Brief copied");
   } catch {
     put(
@@ -123,11 +173,10 @@ $("#copy").onclick = async () => {
     );
   }
 };
-$("#download").onclick = () => {
+$("#download").onclick = async () => {
+  if (!(await confirmCurrent())) return;
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([selected.brief], { type: "text/markdown" }),
-  );
+  a.href = URL.createObjectURL(new Blob([brief()], { type: "text/markdown" }));
   a.download = "handoff-" + selected.id + ".md";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);

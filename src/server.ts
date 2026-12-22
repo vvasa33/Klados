@@ -63,6 +63,7 @@ export function serve(root: string) {
       res.end(
         JSON.stringify({
           project: basename(root),
+          files: db.git.files,
           branch: db.git.branch,
           head: db.git.head,
           items: db.ids().map(db.check),

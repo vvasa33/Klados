@@ -55,6 +55,9 @@ export function repo(cwd = process.cwd()) {
   return {
     root,
     dir,
+    files: [...files].filter(
+      (file) => !/(^|\/)\.env|\.(pem|key)$|[\x00-\x1f]/i.test(file),
+    ),
     capture,
     digest,
     head: git("rev-parse", "--verify", "HEAD"),

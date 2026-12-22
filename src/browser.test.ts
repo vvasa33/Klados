@@ -46,10 +46,15 @@ test("browser workspace", async (t) => {
   await page.fill("[name=goal]", "Prevent duplicate orders");
   await page.fill("[name=why]", "Retry only when the original key is present.");
   await page.fill("[name=next]", "Simulate a timeout");
-  await page.fill("[name=paths]", "cart.ts");
+  await page.fill("#lookup", "car");
+  await page.click("#matches button");
+
   await page.click("form .primary");
   await page.getByText("References match").waitFor();
   write("updated");
+  await page.click("#download");
+  await page.getByText(/Evidence changed/).waitFor();
+  await page.selectOption("#intent", { index: 1 });
   await page.click("#refresh");
   await page.getByText("Recheck before continuing").waitFor();
   const [download] = await Promise.all([
@@ -60,6 +65,7 @@ test("browser workspace", async (t) => {
     readFileSync(await download.path(), "utf8"),
     /cart.ts \[changed\]/,
   );
+  assert.match(readFileSync(await download.path(), "utf8"), /Review the plan/);
   await page.fill("#search", "absent");
   await page.getByText("No matching handoffs").waitFor();
   await page.fill("#search", "cart");

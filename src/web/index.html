@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -69,6 +69,14 @@
               ><button id="download">Download .md</button
               ><button id="follow">Follow up →</button>
             </div>
+            <label
+              >Recipient task
+              <select id="intent">
+                <option value="">Continue work</option>
+                <option>Review the plan and list risks before editing.</option>
+                <option>Propose regression tests. Do not edit files.</option>
+              </select></label
+            >
             <details>
               <summary>Preview Markdown</summary>
               <pre></pre>
@@ -100,6 +108,14 @@
             placeholder="Test a timeout after a successful order"
           ></textarea>
         </label>
+        <label
+          >Find a tracked file<input
+            type="search"
+            id="lookup"
+            placeholder="Filter by filename…"
+            autocomplete="off"
+        /></label>
+        <div id="matches"></div>
         <label
           >Tracked paths from repository root, one per line<textarea
             name="paths"

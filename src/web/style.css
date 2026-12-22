@@ -1,3 +1,17 @@
+#matches button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+select {
+  max-width: 100%;
+  font: inherit;
+  padding: 6px;
+  background: white;
+  border: 1px solid #cbd6cc;
+  border-radius: 6px;
+}
 * {
   box-sizing: border-box;
 }

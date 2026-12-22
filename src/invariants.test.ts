@@ -126,6 +126,13 @@ test("valid dot-prefixed tracked files work, and excluded or missing references 
 test("path-filtered context always shows the requested evidence before unrelated references", (t) => {
   const { root, files, write } = fixture(t);
   store(root, true).save("one", "two", "three", files);
+  write(files[0], "unrelated edit");
+  const before = context(root, [files[4]]);
+  assert.ok(
+    before.includes(files[4] + " [unchanged]") &&
+      before.indexOf(files[4]) < before.indexOf(files[0]),
+    before,
+  );
   write(files[4], "new");
   const output = context(root, [files[4]]);
   assert.match(output, /RECHECK/);

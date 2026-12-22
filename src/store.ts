@@ -55,11 +55,15 @@ export function store(cwd = process.cwd(), memory = false) {
     return item;
   }
   function check(id: string) {
+    return inspect(id, false);
+  }
+  function inspect(id: string, includeCurrent = false) {
     const item = read(id);
     const refs = item.refs.map(({ file, hash }) => {
       const now = git.digest(file);
       return {
         file,
+        ...(includeCurrent ? { current: now } : {}),
         status: !now ? "unavailable" : now === hash ? "unchanged" : "changed",
       };
     });
@@ -110,5 +114,5 @@ export function store(cwd = process.cwd(), memory = false) {
       ids().map(read),
     ).slice(0, 5);
   }
-  return { save, ids, read, check, git, search, suggestions };
+  return { save, ids, read, check, git, search, suggestions, inspect };
 }

@@ -36,7 +36,35 @@ test("stdio client exchanges local checkpoints and observes fresh Git state", as
   const call = (name: string, args = {}) =>
     client.callTool({ name, arguments: args });
   const tools = await client.listTools();
-  assert.ok(tools.tools.some((x) => x.name === "check_freshness"));
+  const names = tools.tools.map((t) => t.name);
+  for (const name of [
+    "list_handoffs",
+    "resume_work",
+    "create_handoff",
+    "check_freshness",
+    "save_decision",
+    "get_decision",
+    "get_context",
+    "get_impact",
+    "search_memory",
+  ])
+    assert.ok(names.includes(name));
+  assert.ok(!names.includes("semantic_memory"));
+  assert.ok((await call("resume_work")).isError);
+  for (const [name, args] of [
+    ["get_context", { maxChars: 255 }],
+    ["get_context", { maxChars: 8001 }],
+    ["check_freshness", { id: "invalid" }],
+    ["list_handoffs", { limit: 21 }],
+  ] as const) {
+    assert.ok((await call(name, args)).isError, name);
+  }
+  const changes = await call("get_impact", { file: "app.ts" });
+  assert.ok(!changes.isError);
+  assert.equal(
+    JSON.parse((changes.content as { text: string }[])[0].text).total,
+    0,
+  );
   const input = { goal: "Checkout", next: "Retry", paths: ["app.ts"] };
   assert.ok(
     (await call("create_handoff", { ...input, paths: ["../outside"] })).isError,
@@ -56,9 +84,11 @@ test("stdio client exchanges local checkpoints and observes fresh Git state", as
     JSON.stringify(await call("search_memory", { query: "STABLE retries" })),
     /duplicates/,
   );
-  assert.doesNotMatch(
-    JSON.stringify(await call("search_memory", { query: "payments" })),
-    /duplicates/,
+  const missing = await call("search_memory", { query: "payments" });
+  assert.ok(!missing.isError);
+  assert.deepEqual(
+    JSON.parse((missing.content as { text: string }[])[0].text),
+    [],
   );
   assert.match(JSON.stringify(await call("resume_work")), /Checkout/);
   write("new");

@@ -20,6 +20,7 @@
 - [x] Smoke test compiled client configurations through real SDK subprocesses from outside the target worktree. Package remains private pending release credentials and licensing.
 - [x] Build apps/web as a standalone static deployment of the same public sample as the API. Verify both GitHub Vercel status contexts after pushes.
 - [x] Reproduce and correct four failures in nested diffs, tracked dot names, evidence prioritization and context limits. Add deterministic property checks and enable the hosted fixture suite in CI.
+- [x] Exercise repeat edits before browser export, local session boundaries, scoped cloud errors, MCP validation and impact against an independent reachability matrix. Mutation checks in a disposable copy rejected five intentionally incorrect changes.
 - [ ] Pilot with people using two editors. Compare time and stale decisions against plain Markdown.
 - [ ] Decide on team sync after observing real handoffs.
 

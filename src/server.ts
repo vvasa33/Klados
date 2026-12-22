@@ -97,7 +97,7 @@ export function serve(root: string) {
           files: db.git.files,
           branch: db.git.branch,
           head: db.git.head,
-          items: db.ids().map(db.check),
+          items: db.ids().map((id) => db.inspect(id, true)),
         }),
       );
     } catch (e) {

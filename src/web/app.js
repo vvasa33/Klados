@@ -144,6 +144,7 @@ function brief() {
 $("#intent").onchange = () => put("details pre", brief());
 async function confirmCurrent() {
   const id = selected.id,
+    version = JSON.stringify(selected.refs),
     before = brief();
   try {
     await load();
@@ -151,7 +152,11 @@ async function confirmCurrent() {
     put("#message", "Cannot recheck. " + e.message);
     return false;
   }
-  if (id !== selected?.id || before !== brief()) {
+  if (
+    id !== selected?.id ||
+    version !== JSON.stringify(selected.refs) ||
+    before !== brief()
+  ) {
     put(
       "#message",
       "Evidence changed. Review the updated brief before exporting again.",

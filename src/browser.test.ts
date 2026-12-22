@@ -34,6 +34,29 @@ test("browser workspace", async (t) => {
   });
   const url = String((await once(child.stdout, "data"))[0]).trim();
   assert.equal((await fetch(new URL("/state", url))).status, 403);
+  const session = new URL(url);
+  const headers = { Authorization: "Bearer " + session.hash.slice(1) };
+  const api = (path: string, init: RequestInit = {}) =>
+    fetch(session.origin + path, { headers, ...init });
+  for (const route of ["/state", "/state?memory", "/graph", "/diff"]) {
+    const attempt = await api(route, {
+      method: "POST",
+      headers: { ...headers, Origin: "https://example.invalid" },
+      body: "{}",
+    });
+    assert.equal(attempt.status, 403);
+  }
+  const state = await api("/state");
+  assert.equal(state.headers.get("cache-control"), "no-store");
+  assert.deepEqual((await state.json()).items, []);
+  for (const body of [
+    "{",
+    JSON.stringify({ goal: "bad", next: "do", why: "", paths: ["../outside"] }),
+    "x".repeat(64001),
+  ]) {
+    assert.equal((await api("/state", { method: "POST", body })).status, 400);
+  }
+  assert.deepEqual((await (await api("/state")).json()).items, []);
   const browser = await chromium.launch({ channel: "msedge", headless: true });
   t.after(() => browser.close());
   const page = await browser.newPage();
@@ -56,8 +79,24 @@ test("browser workspace", async (t) => {
   await page.getByText(/Evidence changed/).waitFor();
   await page.getByText("View commit diff").click();
   await page.locator(".patch").filter({ hasText: "+updated" }).waitFor();
+  const exports: string[] = [];
+  page.on("download", (file) => exports.push(file.suggestedFilename()));
   await page.selectOption("#intent", { index: 1 });
-  await page.click("#refresh");
+  write("edited again");
+  await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith("/state")),
+    page.click("#download"),
+  ]);
+  await page.waitForFunction(
+    () =>
+      !document.querySelector(".patch") ||
+      document.querySelector(".patch")?.textContent === "",
+  );
+  assert.equal(
+    await page.locator("#message").innerText(),
+    "Evidence changed. Review the updated brief before exporting again.",
+  );
+  assert.equal(exports.length, 0);
   await page.getByText("Recheck before continuing").waitFor();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -68,7 +107,11 @@ test("browser workspace", async (t) => {
     /cart.ts \[changed\]/,
   );
   assert.match(readFileSync(await download.path(), "utf8"), /Review the plan/);
-  assert.doesNotMatch(readFileSync(await download.path(), "utf8"), /updated/);
+  assert.equal(exports.length, 1);
+  assert.doesNotMatch(
+    readFileSync(await download.path(), "utf8"),
+    /updated|edited again|[a-f0-9]{64}/,
+  );
   await page.fill("#search", "absent");
   await page.getByText("No matching handoffs").waitFor();
   await page.fill("#search", "cart");

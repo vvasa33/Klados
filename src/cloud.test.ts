@@ -67,6 +67,17 @@ test("hosted sharing is explicit, scoped, checked locally and never retries writ
   assert.match(await run("check", uuid), /unchanged/);
   writeFileSync(file, "new");
   assert.match(await run("check", uuid), /changed/);
+  const other = randomUUID();
+  await assert.rejects(run("check", other), /Unexpected record/);
+  await assert.rejects(
+    cloud(root, ["list"], { ...env, KLADOS_ACCESS_TOKEN: "" }, async () => {
+      throw Error("unexpected network request");
+    }),
+    /Set KLADOS_ACCESS_TOKEN/,
+  );
+  record.organization_id = randomUUID();
+  await assert.rejects(run("list"), /Unexpected project/);
+  record.organization_id = env.KLADOS_ORG_ID;
   record.project_id = randomUUID();
   await assert.rejects(run("check", uuid), /Unexpected project/);
   let calls = 0;

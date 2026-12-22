@@ -44,3 +44,58 @@ test("relative dependencies, cycles, unresolved imports and changes", (t) => {
   write("a.ts", "");
   assert.equal(impact(root, "b.ts").total, 0);
 });
+
+test("impact equals independent transitive closure on a generated cyclic graph", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "impact-model-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: root });
+  const names = Array.from({ length: 10 }, (_, i) => "node" + i + ".ts");
+  let seed = 412;
+  const edges = names.map((_, i) =>
+    names.map((_, j) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return (
+        i !== j &&
+        (seed % 9 === 0 || (i === 0 && j === 1) || (i === 1 && j === 0))
+      );
+    }),
+  );
+  for (const [i, name] of names.entries()) {
+    const imports = names
+      .filter((_, j) => edges[i][j])
+      .map((path) => "import './" + path + "';")
+      .join("\n");
+    writeFileSync(join(root, name), imports + "\n" + imports);
+  }
+  git("init", "-q");
+  git("add", ".");
+  git(
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.org",
+    "commit",
+    "-qm",
+    "graph",
+  );
+  // Compute all-pairs reachability from the input matrix, independently of the parser and traversal.
+  const reachable = edges.map((r) => r.slice());
+  for (let k = 0; k < names.length; k++)
+    for (let i = 0; i < names.length; i++)
+      for (let j = 0; j < names.length; j++)
+        reachable[i][j] ||= reachable[i][k] && reachable[k][j];
+  for (const [i, name] of names.entries()) {
+    const actual = impact(root, name);
+    const expected = names.filter((_, j) => j !== i && reachable[j][i]);
+    assert.deepEqual(actual.affected.sort(), expected, name);
+    assert.equal(actual.total, expected.length);
+    assert.deepEqual(
+      actual.imports.sort(),
+      names.filter((_, j) => edges[i][j]),
+    );
+    assert.deepEqual(
+      actual.usedBy.sort(),
+      names.filter((_, j) => edges[j][i]),
+    );
+  }
+});

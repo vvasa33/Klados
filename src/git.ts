@@ -27,7 +27,7 @@ export function repo(cwd = process.cwd()) {
     const path = resolve(root, file);
     if (
       isAbsolute(relative(root, path)) ||
-      relative(root, path).startsWith("..")
+      /^\.\.(?:[\\/]|$)/.test(relative(root, path))
     )
       return null;
     try {
@@ -63,6 +63,8 @@ export function repo(cwd = process.cwd()) {
       if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(head) || !digest(file))
         throw Error("Cannot compare this reference.");
       const patch = git(
+        "-C",
+        root,
         "--literal-pathspecs",
         "diff",
         "--no-color",

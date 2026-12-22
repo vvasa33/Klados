@@ -2,6 +2,14 @@ import { store } from "./store.ts";
 import { readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 export function context(root: string, paths: string[] = [], budget = 2400) {
+  if (!Number.isSafeInteger(budget) || budget < 0)
+    throw Error("Invalid character budget");
+  const fit = (s: string) =>
+    s.length <= budget
+      ? s
+      : budget === 0
+        ? ""
+        : s.slice(0, budget - 1).replace(/[\uD800-\uDBFF]$/, "") + "…";
   const db = store(root, true);
   const ranked = db
     .ids()
@@ -27,20 +35,25 @@ export function context(root: string, paths: string[] = [], budget = 2400) {
       " (" +
       note.branch +
       ")\n" +
-      note.why.slice(0, 600) +
-      "\n" +
       note.refs
+        .toSorted(
+          (a, b) =>
+            Number(paths.includes(b.file)) - Number(paths.includes(a.file)) ||
+            Number(a.status === "unchanged") - Number(b.status === "unchanged"),
+        )
         .slice(0, 4)
         .map((r) => r.file + " [" + r.status + "]")
         .join(", ") +
+      "\n" +
+      note.why.slice(0, 600).replace(/[\uD800-\uDBFF]$/, "") +
       "\n";
     if (output.length + line.length > budget) {
-      output = (output + line).slice(0, budget - 1) + "…";
+      output = fit(output + line);
       break;
     }
     output += line;
   }
-  return ranked.length ? output : "No matching decisions.";
+  return fit(ranked.length ? output : "No matching decisions.");
 }
 export function memoryCommand(root: string, args: string[]) {
   const db = store(root, true);

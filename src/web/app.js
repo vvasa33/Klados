@@ -73,7 +73,7 @@ function draw() {
   );
   put("#badge", x.changed ? "Recheck before continuing" : "References match");
   $("#badge").className = x.changed ? "warn" : "";
-  put("pre", brief());
+  put("details pre", brief());
   $("#refs").replaceChildren();
   for (const ref of x.refs) {
     const line = document.createElement("div"),
@@ -83,13 +83,45 @@ function draw() {
     status.textContent = ref.status;
     line.append(status);
     $("#refs").append(line);
+    if (ref.status === "changed") {
+      const button = document.createElement("button"),
+        patch = document.createElement("pre");
+      button.textContent = "View commit diff";
+      patch.className = "patch";
+      patch.hidden = true;
+      button.onclick = async () => {
+        if (!patch.hidden) {
+          patch.hidden = true;
+          button.textContent = "View commit diff";
+          return;
+        }
+        button.disabled = true;
+        try {
+          const response = await fetch("/diff", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + location.hash.slice(1) },
+            body: JSON.stringify({ id: x.id, file: ref.file }),
+          });
+          patch.textContent = response.ok
+            ? "Saved commit → working tree. Unsaved edits at capture are not the baseline.\n\n" +
+              (await response.text())
+            : "Diff unavailable. Check the commit locally.";
+        } catch {
+          patch.textContent = "Cannot reach Klados.";
+        }
+        button.disabled = false;
+        patch.hidden = false;
+        button.textContent = "Hide diff";
+      };
+      $("#refs").append(button, patch);
+    }
   }
 }
 function brief() {
   const intent = $("#intent").value;
   return selected.brief + (intent ? "\n\nRecipient task: " + intent : "");
 }
-$("#intent").onchange = () => put("pre", brief());
+$("#intent").onchange = () => put("details pre", brief());
 async function confirmCurrent() {
   const id = selected.id,
     before = brief();

@@ -2,6 +2,8 @@
 
 **Pick up where your last coding agent stopped.** Save a decision, the next step and a handful of Git files. Check what changed before giving another session the plan.
 
+![Klados flags changed checkout code and an unchanged receipt file](docs/assets/handoff.png)
+
 ## Try it in a minute
 
 With Node.js 24 and Git installed, clone the project and run the demo. No dependency install, account or API key is needed.
@@ -30,7 +32,7 @@ Pass an ID after check or brief to select an older checkpoint. Otherwise the lat
 
 ## What stays local
 
-Klados reads selected tracked files up to 8 MiB each. It records their SHA-256 fingerprints, paths, branch, commit and your notes in the Git directory under klados. Uncommitted edits count. A match says nothing about other files or whether a decision is correct. Recheck before exporting. No background monitoring runs.
+Klados reads selected tracked files up to 8 MiB each. It records their SHA-256 fingerprints, paths, branch, commit and your notes in the Git directory under klados. Uncommitted edits count. A match says nothing about other files or whether a decision is correct. The browser rechecks before copying or downloading. Choose **View commit diff** to compare a changed file against the saved Git commit. The diff can show source code locally, excludes uncommitted edits from the baseline and stays out of Markdown. Select a recipient task to request review or tests. No background monitoring runs.
 
 Keep the URL private. Anyone with local access to the session URL can read and create handoffs. Notes are plain text. Avoid secrets in notes or paths. The Markdown export includes both. Only work in trusted repositories. A teammate receives a static brief, not access to the local history.
 

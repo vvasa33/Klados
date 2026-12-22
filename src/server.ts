@@ -41,7 +41,7 @@ export function serve(root: string) {
         return;
       }
       if (
-        route !== "/state" ||
+        (route !== "/state" && !(route === "/diff" && req.method === "POST")) ||
         req.headers.authorization !== "Bearer " + key ||
         !["GET", "POST"].includes(req.method ?? "")
       ) {
@@ -55,6 +55,15 @@ export function serve(root: string) {
         for await (const part of req) {
           data += part;
           if (data.length > 64000) throw Error("Brief too long");
+        }
+        if (route === "/diff") {
+          const { id, file } = JSON.parse(data);
+          const item = db.read(id);
+          if (!item.refs.some((ref) => ref.file === file))
+            throw Error("Unknown reference");
+          res.setHeader("Content-Type", "text/plain; charset=utf-8");
+          res.end(db.git.diff(item.head, file));
+          return;
         }
         const { goal, next, why, paths } = JSON.parse(data);
         db.save(goal, next, why, paths);

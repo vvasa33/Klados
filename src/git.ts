@@ -58,6 +58,25 @@ export function repo(cwd = process.cwd()) {
     files: [...files].filter(
       (file) => !/(^|\/)\.env|\.(pem|key)$|[\x00-\x1f]/i.test(file),
     ),
+    diff(head: string, file: string) {
+      if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(head) || !digest(file))
+        throw Error("Cannot compare this reference.");
+      const patch = git(
+        "--literal-pathspecs",
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-renames",
+        head,
+        "--",
+        file,
+      );
+      return patch.length > 16000
+        ? patch.slice(0, 16000) + "\n… truncated"
+        : patch ||
+            "No Git diff against the saved commit. The checkpoint may have included uncommitted edits or different line endings.";
+    },
     capture,
     digest,
     head: git("rev-parse", "--verify", "HEAD"),

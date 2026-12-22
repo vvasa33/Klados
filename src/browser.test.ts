@@ -54,6 +54,8 @@ test("browser workspace", async (t) => {
   write("updated");
   await page.click("#download");
   await page.getByText(/Evidence changed/).waitFor();
+  await page.getByText("View commit diff").click();
+  await page.locator(".patch").filter({ hasText: "+updated" }).waitFor();
   await page.selectOption("#intent", { index: 1 });
   await page.click("#refresh");
   await page.getByText("Recheck before continuing").waitFor();
@@ -66,6 +68,7 @@ test("browser workspace", async (t) => {
     /cart.ts \[changed\]/,
   );
   assert.match(readFileSync(await download.path(), "utf8"), /Review the plan/);
+  assert.doesNotMatch(readFileSync(await download.path(), "utf8"), /updated/);
   await page.fill("#search", "absent");
   await page.getByText("No matching handoffs").waitFor();
   await page.fill("#search", "cart");

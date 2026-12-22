@@ -85,7 +85,9 @@ test("browser workspace", async (t) => {
     if (process.env.KLADOS_SHOT)
       await page.screenshot({ path: process.env.KLADOS_SHOT + width + ".png" });
   }
-  await page.click("#switch");
+  await page.click(
+    (await page.locator("h1").innerText()) === "Handoffs" ? "#notes" : "#tasks",
+  );
   await page.getByText("Record your first decision").waitFor();
   await page.click("#add");
   await page.fill("[name=goal]", "Stable order key");
@@ -96,10 +98,18 @@ test("browser workspace", async (t) => {
     .locator("#title")
     .filter({ hasText: "Stable order key" })
     .waitFor();
-  await page.click("#switch");
+  await page.click(
+    (await page.locator("h1").innerText()) === "Handoffs" ? "#notes" : "#tasks",
+  );
   await page
     .locator("#title")
     .filter({ hasText: "Prevent duplicate orders" })
     .waitFor();
+  await page.keyboard.press("Control+k");
+  await page.fill("#all", "Protect retries");
+  await page.click("#results button");
+  await page.locator("h1").filter({ hasText: "Decisions" }).waitFor();
+  await page.click("#theme");
+  assert.equal(await page.locator("body").getAttribute("class"), "dark");
   assert.deepEqual(errors, []);
 });

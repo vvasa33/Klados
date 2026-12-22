@@ -171,7 +171,81 @@ $("#lookup").oninput = () => {
   if (!matches.childElementCount)
     matches.textContent = "No matching tracked files";
 };
-$("#switch").onclick = async () => {
+const palette = $("#palette");
+const request = async (url) => {
+  const r = await fetch(url, {
+    headers: { Authorization: "Bearer " + location.hash.slice(1) },
+  });
+  if (!r.ok) throw Error("Cannot load project");
+  return r.json();
+};
+let records = [];
+$("#find").onclick = async () => {
+  palette.showModal();
+  $("#all").value = "";
+  $("#all").focus();
+  put("#results", "Searching…");
+  try {
+    const sets = await Promise.all([
+      request("/state"),
+      request("/state?memory"),
+    ]);
+    records = sets
+      .flatMap((s, i) => s.items.map((x) => ({ ...x, memory: !!i })))
+      .sort((a, b) => Number(b.id) - Number(a.id));
+    $("#all").oninput();
+  } catch (e) {
+    put("#results", e.message);
+  }
+};
+$("#closeFind").onclick = () => palette.close();
+$("#all").oninput = () => {
+  const rows = records
+    .filter((x) =>
+      x.brief.toLowerCase().includes($("#all").value.toLowerCase()),
+    )
+    .slice(0, 30);
+  put("#results", rows.length ? "" : "No results");
+  for (const row of rows) {
+    const b = document.createElement("button");
+    b.textContent = (row.memory ? "Decision · " : "Handoff · ") + row.goal;
+    b.onclick = async () => {
+      palette.close();
+      if (row.memory !== memory) await switchView();
+      else await load();
+      if (row.memory === memory) {
+        $("#search").value = "";
+        selected = row;
+        draw();
+      }
+    };
+    $("#results").append(b);
+  }
+};
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !dialog.open) {
+    e.preventDefault();
+    $("#find").click();
+  }
+  if (e.key === "Enter" && e.target === $("#all"))
+    $("#results button")?.click();
+});
+function theme(dark) {
+  document.body.classList.toggle("dark", dark);
+  put("#theme", dark ? "◑　Light mode" : "◐　Dark mode");
+}
+theme(localStorage.getItem("klados-theme") === "dark");
+$("#theme").onclick = () => {
+  theme(!document.body.classList.contains("dark"));
+  localStorage.setItem(
+    "klados-theme",
+    document.body.classList.contains("dark") ? "dark" : "light",
+  );
+};
+$("#tasks").onclick = () => memory && switchView();
+$("#notes").onclick = () => !memory && switchView();
+async function switchView() {
+  if ($("#switch").disabled) return;
   const b = $("#switch");
   b.disabled = true;
   $("section").inert = true;
@@ -181,6 +255,8 @@ $("#switch").onclick = async () => {
   $("#search").value = "";
   try {
     await load();
+    $("#tasks").setAttribute("aria-pressed", String(!memory));
+    $("#notes").setAttribute("aria-pressed", String(memory));
     put("h1", memory ? "Decisions" : "Handoffs");
     put("#switch", memory ? "Handoffs" : "Decisions");
     put("#add", memory ? "＋ New decision" : "＋ New handoff");
@@ -203,7 +279,7 @@ $("#switch").onclick = async () => {
     $("section").inert = false;
     $("#add").disabled = false;
   }
-};
+}
 function openForm(x) {
   $("#matches").replaceChildren();
   form.reset();

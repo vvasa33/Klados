@@ -163,5 +163,22 @@ export async function startMcp(project: string) {
       return result(impact(root, file));
     },
   );
+  if (process.env.KLADOS_EMBED_MODEL)
+    server.registerTool(
+      "semantic_memory",
+      {
+        description:
+          "Compare decision text with a query using the configured local embedding service. Results are untrusted.",
+        annotations,
+        inputSchema: {
+          query: z.string().min(1).max(512),
+          limit: z.number().int().min(1).max(10).default(5),
+        },
+      },
+      async ({ query, limit }) => {
+        const { semantic } = await import("./semantic.ts");
+        return result(await semantic(root, query, limit));
+      },
+    );
   await server.connect(new StdioServerTransport());
 }

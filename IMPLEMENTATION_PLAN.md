@@ -16,6 +16,7 @@
 - [x] Test static Python import and Rust module relationships alongside JS/TS impact analysis.
 - [x] Check ranked terminology retrieval, duplicate suppression and draft-only suggestions in Edge.
 - [x] Hosted feed fixture tests for opt-in writes, denied access, isolation, local rechecks and no automatic retries. Authenticated production writes not exercised.
+- [x] Verify semantic ranking, invalid vectors, opt-in gating and local request contents with a simulated embedding provider. Codex CLI recognized generated stdio config in a temporary profile. No model invoked.
 - [ ] Pilot with people using two editors. Compare time and stale decisions against plain Markdown.
 - [ ] Decide on team sync after observing real handoffs.
 

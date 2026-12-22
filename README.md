@@ -71,6 +71,10 @@ Use Ctrl+K or Cmd+K to search both histories. Run `klados context src/cart.ts` t
 
 Preview up to 20 Markdown headings using `klados memory import AGENTS.md` or `CLAUDE.md`. Review for sensitive headings before adding `--confirm`. Use `klados memory list` and `klados memory forget ID --confirm` to permanently remove one local decision.
 
+## Optional semantic search
+
+Set KLADOS_EMBED_MODEL to the name of an installed local embedding model served by [Ollama](https://docs.ollama.com/api/embed), then restart Klados. Try `klados memory semantic "how do customers sign in?"`, the semantic button in Ctrl+K, or MCP `semantic_memory`. These are available separately from offline keyword search. Only use a trusted local service. Each search sends the phrase, titles and first 1,200 rationale characters from up to 100 recent decisions to 127.0.0.1:11434. No model is downloaded. Similarity ranks notes and does not establish correctness. Unset the variable to disable.
+
 ## Code graph
 
 After `npm ci`, choose Code graph, select a file and follow incoming or outgoing edges. Reopen to refresh. Run `klados impact src/cart.ts` or use MCP `get_impact` for transitive dependents. Klados reads tracked files without running them. Alongside JS/TS parsing it recognizes common Python imports (relative paths, repository root and src layouts) and Rust mod declarations (including nested modules). Python external packages are ignored. Rust use statements and macro-generated modules are outside this scan. It resolves relative literal imports, re-exports and require calls heuristically. Aliases, computed imports and other languages need manual review. The scan considers the first 1,000 candidates, at most 512 KB per file and 16 MB total. Impact lists up to 100 dependents.

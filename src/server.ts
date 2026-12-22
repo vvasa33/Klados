@@ -43,6 +43,11 @@ export function serve(root: string) {
       if (
         (route !== "/state" &&
           !(route === "/graph" && req.method === "GET") &&
+          !(
+            route === "/semantic" &&
+            req.method === "POST" &&
+            process.env.KLADOS_EMBED_MODEL
+          ) &&
           !(route === "/diff" && req.method === "POST")) ||
         req.headers.authorization !== "Bearer " + key ||
         !["GET", "POST"].includes(req.method ?? "")
@@ -64,6 +69,13 @@ export function serve(root: string) {
           data += part;
           if (data.length > 64000) throw Error("Brief too long");
         }
+        if (route === "/semantic") {
+          const { semantic } = await import("./semantic.ts");
+          const matches = await semantic(root, JSON.parse(data).query);
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify(matches));
+          return;
+        }
         if (route === "/diff") {
           const { id, file } = JSON.parse(data);
           const item = db.read(id);
@@ -80,6 +92,7 @@ export function serve(root: string) {
       res.end(
         JSON.stringify({
           suggestions: mode === "memory" ? db.suggestions() : [],
+          semantic: Boolean(process.env.KLADOS_EMBED_MODEL),
           project: basename(root),
           files: db.git.files,
           branch: db.git.branch,

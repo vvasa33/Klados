@@ -32,6 +32,7 @@ async function load(body) {
       $("#suggestions").append(b);
     }
   }
+  $("#semantic").hidden = !data.semantic;
   put("#repo", data.project + " / " + data.branch);
   put(
     "#message",
@@ -211,6 +212,36 @@ $("#find").onclick = async () => {
     put("#results", e.message);
   }
 };
+$("#semantic").onclick = async () => {
+  const button = $("#semantic"),
+    query = $("#all").value.trim();
+  if (!query) {
+    put("#results", "Enter a search phrase first.");
+    return;
+  }
+  button.disabled = true;
+  put("#results", "Comparing decisions locally…");
+  try {
+    const response = await fetch("/semantic", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + location.hash.slice(1) },
+      body: JSON.stringify({ query }),
+    });
+    if (!response.ok)
+      throw Error("Check the local embedding service or use text search.");
+    const hits = await response.json();
+    if (query === $("#all").value.trim())
+      showResults(
+        hits
+          .map((x) => records.find((row) => row.memory && row.id === x.id))
+          .filter(Boolean),
+      );
+  } catch (e) {
+    put("#results", e.message);
+  } finally {
+    button.disabled = false;
+  }
+};
 $("#closeFind").onclick = () => palette.close();
 $("#all").oninput = () => {
   const rows = records
@@ -218,6 +249,9 @@ $("#all").oninput = () => {
       x.brief.toLowerCase().includes($("#all").value.toLowerCase()),
     )
     .slice(0, 30);
+  showResults(rows);
+};
+function showResults(rows) {
   put("#results", rows.length ? "" : "No results");
   for (const row of rows) {
     const b = document.createElement("button");
@@ -234,7 +268,7 @@ $("#all").oninput = () => {
     };
     $("#results").append(b);
   }
-};
+}
 document.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !dialog.open) {
     e.preventDefault();

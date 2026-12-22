@@ -1,0 +1,122 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Klados — Handoffs</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <b
+        ><svg
+          width="30"
+          height="30"
+          viewBox="0 0 32 32"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+        >
+          <path d="M7 5v22m0-9L23 6M13 14l11 12" />
+          <circle cx="24" cy="6" r="3" />
+          <circle cx="24" cy="26" r="3" /></svg
+        >Klados</b
+      ><span id="repo"></span><small>● &nbsp; Local workspace</small>
+    </header>
+    <main>
+      <div class="row">
+        <h1>Handoffs</h1>
+        <button id="refresh">↻ &nbsp; Recheck</button
+        ><button class="primary" id="add">＋ New handoff</button>
+      </div>
+      <p id="message" role="status"></p>
+      <section>
+        <aside>
+          <input
+            id="search"
+            type="search"
+            aria-label="Search handoffs"
+            placeholder="Search tasks, files or decisions"
+          />
+          <nav></nav>
+        </aside>
+        <article>
+          <div id="empty">
+            <h2>Save your first checkpoint</h2>
+            <p>
+              Give the next session a goal, a next step and the files it should
+              check before continuing.
+            </p>
+            <button id="start">Choose files →</button>
+          </div>
+          <div id="detail" hidden>
+            <div class="row">
+              <small id="badge"></small><small id="stamp"></small>
+            </div>
+            <h2 id="title"></h2>
+            <code id="revision"></code>
+            <h3>Decision</h3>
+            <p id="why"></p>
+            <h3>Referenced files</h3>
+            <div id="refs"></div>
+            <div class="next">
+              <h3>Next action</h3>
+              <p id="next"></p>
+            </div>
+            <div class="row">
+              <button id="copy" class="primary">Copy brief</button
+              ><button id="download">Download .md</button
+              ><button id="follow">Follow up →</button>
+            </div>
+            <details>
+              <summary>Preview Markdown</summary>
+              <pre></pre>
+            </details>
+          </div>
+        </article>
+      </section>
+    </main>
+    <dialog>
+      <form>
+        <h2>New handoff</h2>
+        <label
+          >Goal<input
+            name="goal"
+            required
+            maxlength="160"
+            placeholder="Prevent duplicate orders"
+        /></label>
+        <label
+          >Decision or context<textarea
+            name="why"
+            placeholder="What should the next person know?"
+          ></textarea>
+        </label>
+        <label
+          >Next action<textarea
+            name="next"
+            required
+            placeholder="Test a timeout after a successful order"
+          ></textarea>
+        </label>
+        <label
+          >Tracked paths from repository root, one per line<textarea
+            name="paths"
+            required
+            placeholder="src/checkout.ts"
+          ></textarea>
+        </label>
+        <p>
+          Only file fingerprints, paths and your notes are saved locally. Keep
+          secrets out of notes.
+        </p>
+        <p role="alert"></p>
+        <div class="row">
+          <button type="button" id="cancel">Cancel</button
+          ><button class="primary">Save handoff</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

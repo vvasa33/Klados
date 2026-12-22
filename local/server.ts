@@ -1,0 +1,85 @@
+import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join, basename } from "node:path";
+import { store } from "./store.ts";
+export function serve(root: string) {
+  const key = randomUUID();
+  const assets = new Map([
+    ["/", "index.html"],
+    ["/app.js", "app.js"],
+    ["/style.css", "style.css"],
+  ]);
+  let host = "";
+  const server = createServer(async (req, res) => {
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    );
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    const route = req.url ?? "";
+    if (
+      req.headers.host !== host ||
+      (req.headers.origin && req.headers.origin !== "http://" + host)
+    ) {
+      res.writeHead(403).end();
+      return;
+    }
+    try {
+      const asset = assets.get(route);
+      if (asset && req.method === "GET") {
+        res.setHeader(
+          "Content-Type",
+          {
+            "/": "text/html",
+            "/app.js": "text/javascript",
+            "/style.css": "text/css",
+          }[route] + "; charset=utf-8",
+        );
+        res.end(readFileSync(join(import.meta.dirname, "web", asset)));
+        return;
+      }
+      if (
+        route !== "/state" ||
+        req.headers.authorization !== "Bearer " + key ||
+        !["GET", "POST"].includes(req.method ?? "")
+      ) {
+        res.writeHead(403).end();
+        return;
+      }
+      const db = store(root);
+      if (req.method === "POST") {
+        let data = "";
+        req.setEncoding("utf8");
+        for await (const part of req) {
+          data += part;
+          if (data.length > 64000) throw Error("Brief too long");
+        }
+        const { goal, next, why, paths } = JSON.parse(data);
+        db.save(goal, next, why, paths);
+      }
+      res.setHeader("Content-Type", "application/json");
+      res.end(
+        JSON.stringify({
+          project: basename(root),
+          branch: db.git.branch,
+          head: db.git.head,
+          items: db.ids().map(db.check),
+        }),
+      );
+    } catch (e) {
+      res
+        .writeHead(400)
+        .end(e instanceof Error ? e.message : "Could not load handoffs");
+    }
+  });
+  server.listen(0, "127.0.0.1", () => {
+    const addr = server.address();
+    if (addr && typeof addr !== "string") {
+      host = "127.0.0.1:" + addr.port;
+      console.log("http://" + host + "/#" + key);
+    }
+  });
+  return server;
+}

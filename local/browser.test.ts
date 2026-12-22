@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { chromium } from "playwright-core";
+test("browser workspace", async (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "klados-ui-"));
+  const git = (...args: string[]) => execFileSync("git", args, { cwd });
+  const write = (s: string) => writeFileSync(join(cwd, "cart.ts"), s);
+  write("old");
+  git("init", "-q");
+  git("add", ".");
+  git(
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.com",
+    "commit",
+    "-qm",
+    "fixture",
+  );
+  const child = spawn(
+    process.execPath,
+    [join(import.meta.dirname, "cli.ts"), "ui"],
+    { cwd },
+  );
+  t.after(async () => {
+    child.kill();
+    await once(child, "exit");
+    rmSync(cwd, { recursive: true, force: true });
+  });
+  const url = String((await once(child.stdout, "data"))[0]).trim();
+  assert.equal((await fetch(new URL("/state", url))).status, 403);
+  const browser = await chromium.launch({ channel: "msedge", headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(6500);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(url);
+  await page.waitForSelector("#message:not(:empty)");
+  await page.click("#add");
+  await page.fill("[name=goal]", "Prevent duplicate orders");
+  await page.fill("[name=why]", "Retry only when the original key is present.");
+  await page.fill("[name=next]", "Simulate a timeout");
+  await page.fill("[name=paths]", "cart.ts");
+  await page.click("form .primary");
+  await page.getByText("References match").waitFor();
+  write("updated");
+  await page.click("#refresh");
+  await page.getByText("Recheck before continuing").waitFor();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.click("#download"),
+  ]);
+  assert.match(
+    readFileSync(await download.path(), "utf8"),
+    /cart.ts \[changed\]/,
+  );
+  await page.fill("#search", "absent");
+  await page.getByText("No matching handoffs").waitFor();
+  await page.fill("#search", "cart");
+  await page.click("#follow");
+  await page.click("form .primary");
+  await page.getByText("References match").waitFor();
+  assert.equal(await page.locator("nav button").count(), 2);
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 860 });
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+    if (process.env.KLADOS_SHOT)
+      await page.screenshot({ path: process.env.KLADOS_SHOT + width + ".png" });
+  }
+  assert.deepEqual(errors, []);
+});

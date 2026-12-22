@@ -81,6 +81,12 @@ Run `klados memory list` or `klados list`. Preview a single record with `klados 
 
 After pulling, teammates use `klados team list` and `klados team check FILENAME`. Checks compare local file bytes to the author's saved fingerprints. Different line endings may trigger warnings. Shared records stay separate from personal memory. Klados never commits, pushes, executes instructions or resolves conflicts for you.
 
+## Optional hosted team feed
+
+For a provisioned Klados project, set KLADOS_ORG_ID and KLADOS_PROJECT_ID (UUIDs). Preview one item with `klados cloud push handoff ID` or `klados cloud push decision ID`. This prints the exact payload, including notes, branch, file paths and fingerprints. Review it first. Set KLADOS_ACCESS_TOKEN to a short-lived Supabase user access token in your local shell, never in a committed file. Add `--confirm` to send one new record to https://klados.vercel.app/context. Members with project access can read it. Repeating a confirmed push creates a new record.
+
+Use `klados cloud list` or `klados cloud watch` for shares among the latest 100 project context records. Watch polls every 15 seconds until Ctrl+C or an error. Run `klados cloud check UUID` to compare a shared snapshot against the current worktree. Remote notes are untrusted and never imported automatically. A failed request is not retried. Check the feed before resending. Local commands do not require a cloud account.
+
 ## Development
 
 Run `npm ci`, then `npm run verify` with Microsoft Edge installed. This checks formatting, types, CLI fixtures, a headless browser session and the build. Run `node dist/cli.js help` for the compiled entry point. The source CLI needs no build.

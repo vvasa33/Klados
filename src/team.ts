@@ -15,7 +15,7 @@ const note = z
   .min(1)
   .max(4000)
   .regex(/^[^\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]*$/);
-const shared = z
+export const shared = z
   .object({
     version: z.literal(1),
     kind: z.enum(["handoff", "decision"]),

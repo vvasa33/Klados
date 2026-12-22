@@ -15,6 +15,7 @@
 - [x] Check signed-out production access on klados.vercel.app and normalize native Windows paths for Git.
 - [x] Test static Python import and Rust module relationships alongside JS/TS impact analysis.
 - [x] Check ranked terminology retrieval, duplicate suppression and draft-only suggestions in Edge.
+- [x] Hosted feed fixture tests for opt-in writes, denied access, isolation, local rechecks and no automatic retries. Authenticated production writes not exercised.
 - [ ] Pilot with people using two editors. Compare time and stale decisions against plain Markdown.
 - [ ] Decide on team sync after observing real handoffs.
 

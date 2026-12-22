@@ -1,5 +1,7 @@
 # Klados
 
+[Try the interactive sample](https://klados-klados1.vercel.app/) · [Contribute](CONTRIBUTING.md) · [Privacy](SECURITY.md)
+
 **Pick up where your last coding agent stopped.** Save a decision, the next step and a handful of Git files. Check what changed before giving another session the plan.
 
 ![Klados flags changed checkout code and an unchanged receipt file](docs/assets/handoff.png)

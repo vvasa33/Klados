@@ -3,7 +3,9 @@
 - [x] Private browser workspace. Tested with real Edge, temporary Git, Markdown downloads and mobile width.
 - [x] Root CLI, build, local demo and developer checks.
 - [x] Edge exercised file selection, stale-export blocking, local Git diff and review instructions without exporting source text.
+- [x] Restore the Vercel API workspace. Verified production health returned 200 on eed99cf.
+- [x] Test the local stdio server with the official MCP client, including changes within a live session.
 - [ ] Pilot with people using two editors. Compare time and stale decisions against plain Markdown.
 - [ ] Decide on team sync after observing real handoffs.
 
-No external model, cloud integration or production deployment was exercised. The prior hosted architecture remains at Git revision 6c2b7b5.
+Local tests used no paid model calls. The prior hosted architecture remains at Git revision 6c2b7b5.

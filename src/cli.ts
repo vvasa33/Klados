@@ -4,14 +4,19 @@ import { store } from "./store.ts";
 import { serve } from "./server.ts";
 import { parseArgs } from "node:util";
 const [command, ...args] = process.argv.slice(2);
-function main() {
+async function main() {
   if (!command || ["help", "--help", "-h"].includes(command)) {
     console.log(
-      'klados demo | ui | save "Goal" --next "Next action" [--why "Decision"] file...\nklados list | check [id] | brief [id]',
+      'klados mcp [project] | demo | ui | save "Goal" --next "Next action" [--why "Decision"] file...\nklados list | check [id] | brief [id]',
     );
     return;
   }
   if (command === "demo") return demo();
+  if (command === "mcp") {
+    if (args.length > 1) throw Error("Usage: klados mcp [project]");
+    const { startMcp } = await import("./mcp.ts");
+    return startMcp(args[0] ?? process.cwd());
+  }
   const db = store();
   if (command === "ui") return serve(db.git.root);
   if (command === "save") {
@@ -42,7 +47,7 @@ function main() {
   if (item.changed && command === "check") process.exitCode = 2;
 }
 try {
-  main();
+  await main();
 } catch (e) {
   console.error(e instanceof Error ? e.message : String(e));
   process.exitCode = 1;

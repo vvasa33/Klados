@@ -36,8 +36,25 @@ Klados reads selected tracked files up to 8 MiB each. It records their SHA-256 f
 
 Keep the URL private. Anyone with local access to the session URL can read and create handoffs. Notes are plain text. Avoid secrets in notes or paths. The Markdown export includes both. Only work in trusted repositories. A teammate receives a static brief, not access to the local history.
 
+## Connect an MCP client
+
+Run `npm ci` once in Klados. Use this stdio configuration in a client that accepts mcpServers, replacing both paths with absolute paths. On Windows use forward slashes.
+
+```json
+{
+  "mcpServers": {
+    "klados": {
+      "command": "node",
+      "args": ["/path/to/Klados/src/cli.ts", "mcp", "/path/to/your/repository"]
+    }
+  }
+}
+```
+
+Ask the client to call `list_handoffs`, `resume_work` or `check_freshness`. Use `create_handoff` to save a new record with a goal, next step and tracked paths. Each process stays scoped to one trusted worktree. Notes are untrusted input. Only connect agents you trust to read local notes and create new ones. No language model is invoked by this server.
+
 ## Development
 
 Run `npm ci`, then `npm run verify` with Microsoft Edge installed. This checks formatting, types, CLI fixtures, a headless browser session and the build. Run `node dist/cli.js help` for the compiled entry point. The source CLI needs no build.
 
-This is the local rewrite. The previous hosted implementation is available at [6c2b7b5](https://github.com/vvasa33/Klados/tree/6c2b7b5). It has no automatic data migration to this version.
+This is the local rewrite. The Vercel API remains in apps/api with an isolated pnpm workspace in apps. Local handoffs do not sync to it. The previous full hosted implementation is available at [6c2b7b5](https://github.com/vvasa33/Klados/tree/6c2b7b5). It has no automatic data migration to this version.

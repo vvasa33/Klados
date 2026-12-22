@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+import { demo } from "./demo.ts";
+import { store } from "./store.ts";
+import { serve } from "./server.ts";
+import { parseArgs } from "node:util";
+const [command, ...args] = process.argv.slice(2);
+function main() {
+  if (!command || ["help", "--help", "-h"].includes(command)) {
+    console.log(
+      'klados demo | ui | save "Goal" --next "Next action" [--why "Decision"] file...\nklados list | check [id] | brief [id]',
+    );
+    return;
+  }
+  if (command === "demo") return demo();
+  const db = store();
+  if (command === "ui") return serve(db.git.root);
+  if (command === "save") {
+    const {
+      values,
+      positionals: [goal, ...paths],
+    } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { next: { type: "string" }, why: { type: "string" } },
+    });
+    console.log(
+      "Saved " + db.save(goal, values.next ?? "", values.why ?? "", paths).id,
+    );
+    return;
+  }
+  if (command === "list") {
+    for (const id of db.ids()) {
+      const item = db.read(id);
+      console.log(id, item.branch, item.goal);
+    }
+    return;
+  }
+  if (!["check", "brief"].includes(command) || args.length > 1)
+    throw Error("Run klados help for usage");
+  const item = db.check(args[0] ?? db.ids()[0]);
+  console.log(item.brief);
+  if (item.changed && command === "check") process.exitCode = 2;
+}
+try {
+  main();
+} catch (e) {
+  console.error(e instanceof Error ? e.message : String(e));
+  process.exitCode = 1;
+}

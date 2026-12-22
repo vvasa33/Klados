@@ -1,8 +1,0 @@
-{
-  "name": "@klados/shared",
-  "private": true,
-  "exports": {
-    ".": {"types": "./dist/index.d.ts", "default": "./dist/index.js"}
-  },
-  "scripts": {"build":"tsc","typecheck":"tsc --noEmit"}
-}

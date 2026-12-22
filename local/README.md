@@ -1,1 +1,0 @@
-Run `node local/cli.ts help` with Node 24 in a Git repository. Use save to record explicit tracked files. Local snapshots stay in the Git directory. Check returns 2 on changed or unavailable evidence, 1 on errors and 0 on a match.

@@ -1,14 +1,31 @@
 {
   "name": "klados",
+  "version": "0.5.0",
   "private": true,
-  "packageManager": "pnpm@12.26.0",
-  "engines": {"node": "24.x"},
-  "scripts": {
-    "dev": "pnpm --parallel --filter @klados/api --filter @klados/web dev",
-    "build": "pnpm -r build",
-    "typecheck": "pnpm -r typecheck",
-    "lint": "eslint .",
-    "test": "pnpm -r test"
+  "type": "module",
+  "engines": {
+    "node": ">=24"
   },
-  "devDependencies": {"eslint": "^9.39.0", "typescript-eslint": "^8.50.0", "typescript": "~5.9.3"}
+  "bin": {
+    "klados": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "start": "node src/cli.ts ui",
+    "demo": "node src/cli.ts demo",
+    "test": "node --test src/*.test.ts",
+    "lint": "prettier --check src && node --check src/web/app.js",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc && node -e \"require('node:fs').cpSync('src/web','dist/web',{recursive:true})\"",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run build",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "playwright-core": "1.61.1",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3"
+  }
 }

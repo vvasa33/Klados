@@ -36,6 +36,12 @@ Klados reads selected tracked files up to 8 MiB each. It records their SHA-256 f
 
 Keep the URL private. Anyone with local access to the session URL can read and create handoffs. Notes are plain text. Avoid secrets in notes or paths. The Markdown export includes both. Only work in trusted repositories. A teammate receives a static brief, not access to the local history.
 
+## Local installation
+
+In the Klados checkout run `npm ci` then `npm run build` and `npm link`. From any folder in a trusted Git worktree with a commit, run `klados init` to detect clients on PATH. Preview settings with `klados init codex` and create them with `klados init codex --write`. Replace codex with claude or cursor for those clients. Restart the client and approve the project if prompted. Run `klados ui` for the browser.
+
+Keep these machine-specific files out of commits. Existing files are never overwritten. Merge the preview manually if needed. Run `klados init codex --remove` before moving Klados to remove an unchanged file, then `npm unlink -g klados`. Your checkpoints remain in the Git directory. The package is not published to npm.
+
 ## Connect an MCP client
 
 Run `npm ci` once in Klados. Use this stdio configuration in a client that accepts mcpServers, replacing both paths with absolute paths. On Windows use forward slashes.

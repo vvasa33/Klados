@@ -6,6 +6,7 @@
 - [x] Restore the Vercel API workspace. Verified production health returned 200 on eed99cf.
 - [x] Test the local stdio server with the official MCP client, including changes within a live session.
 - [x] Test local decision storage, retrieval, search and stale references via MCP and separate browser histories in Edge.
+- [x] v0.6 · Exercise project setup preview, safe creation and removal for three clients using temporary directories. No live agent calls.
 - [ ] Pilot with people using two editors. Compare time and stale decisions against plain Markdown.
 - [ ] Decide on team sync after observing real handoffs.
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { setup } from "./setup.ts";
 import { demo } from "./demo.ts";
 import { store } from "./store.ts";
 import { serve } from "./server.ts";
@@ -7,17 +8,21 @@ const [command, ...args] = process.argv.slice(2);
 async function main() {
   if (!command || ["help", "--help", "-h"].includes(command)) {
     console.log(
-      'klados mcp [project] | demo | ui | save "Goal" --next "Next action" [--why "Decision"] file...\nklados list | check [id] | brief [id]',
+      'klados init [client] [--write|--remove] | mcp [project] | demo | ui | save "Goal" --next "Next action" [--why "Decision"] file...\nklados list | check [id] | brief [id]',
     );
     return;
   }
   if (command === "demo") return demo();
   if (command === "mcp") {
-    if (args.length > 1) throw Error("Usage: klados mcp [project]");
+    if (args.length > 1)
+      throw Error(
+        "Usage: klados init [client] [--write|--remove] | mcp [project]",
+      );
     const { startMcp } = await import("./mcp.ts");
     return startMcp(args[0] ?? process.cwd());
   }
   const db = store();
+  if (command === "init") return setup(db.git.root, args);
   if (command === "ui") return serve(db.git.root);
   if (command === "save") {
     const {

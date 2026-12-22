@@ -1,11 +1,17 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { readFileSync } from "node:fs";
 import { store } from "./store.ts";
 
 export async function startMcp(project: string) {
   const root = store(project).git.root;
-  const server = new McpServer({ name: "klados", version: "0.5.0" });
+  const server = new McpServer({
+    name: "klados",
+    version: JSON.parse(
+      readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+    ).version,
+  });
   const result = (value: unknown) => ({
     content: [{ type: "text" as const, text: JSON.stringify(value) }],
   });

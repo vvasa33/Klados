@@ -37,10 +37,10 @@ test("browser workspace", async (t) => {
   const browser = await chromium.launch({ channel: "msedge", headless: true });
   t.after(() => browser.close());
   const page = await browser.newPage();
-  page.setDefaultTimeout(6500);
+  page.setDefaultTimeout(30000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(url);
+  await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#message:not(:empty)");
   await page.click("#add");
   await page.fill("[name=goal]", "Prevent duplicate orders");

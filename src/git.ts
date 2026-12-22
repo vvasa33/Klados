@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, lstatSync } from "node:fs";
 import { join, relative, resolve, isAbsolute } from "node:path";
 export function repo(cwd = process.cwd()) {
+  cwd = realpathSync.native(cwd);
   const git = (...args: string[]) =>
     execFileSync("git", args, {
       cwd,
@@ -10,7 +11,7 @@ export function repo(cwd = process.cwd()) {
       stdio: ["ignore", "pipe", "pipe"],
       maxBuffer: 32 * 1024 * 1024,
     }).trimEnd();
-  const root = realpathSync(git("rev-parse", "--show-toplevel"));
+  const root = realpathSync.native(git("rev-parse", "--show-toplevel"));
   const dir = join(git("rev-parse", "--absolute-git-dir"), "klados");
   const files = new Set(
     git("ls-files", "--full-name", "-z", "--", ":/")
@@ -34,7 +35,7 @@ export function repo(cwd = process.cwd()) {
       if (
         !stat.isFile() ||
         stat.size > 8 * 1024 * 1024 ||
-        realpathSync(path) !== path
+        relative(path, realpathSync.native(path)) !== ""
       )
         return null;
       return createHash("sha256").update(readFileSync(path)).digest("hex");
